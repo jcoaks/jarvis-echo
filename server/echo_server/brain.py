@@ -4,6 +4,7 @@ SDK de OpenAI con base_url de DeepSeek, en streaming para que Piper empiece a ha
 primera frase, y con el razonamiento apagado para que la primera palabra llegue en ~0.6 s.
 """
 
+import json
 import re
 import time
 from collections.abc import AsyncIterator
@@ -12,14 +13,16 @@ from datetime import datetime, timedelta, timezone
 import openai
 from openai import AsyncOpenAI
 
-from . import config
+from . import config, search
 
 SYSTEM = config.ASSISTANT_CONTEXT + """ Te escuchan por un parlante, \
 así que respondes en español, hablado y natural: una o dos frases cortas (hasta cuatro solo si te \
 piden detalle o una historia), sin listas, sin markdown, \
 sin emojis y sin símbolos que no se puedan leer en voz alta. Escribe los números y las horas como se \
 dicen. Si no entendiste o falta información, pregunta en una frase. Si te piden algo que todavía no \
-puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez."""
+puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez. Para datos actuales (noticias, \
+resultados, precios, clima, eventos) usa la herramienta buscar_web y responde con lo encontrado, sin \
+leer direcciones web ni nombres de páginas; si no encuentras el dato, dilo."""
 
 # Corta el texto en frases para que Piper empiece a hablar con la primera.
 _SENTENCE_END = re.compile(r"(?<=[.!?…:;])\s+")
@@ -61,47 +64,101 @@ class Brain:
         self.history = self.history[-2 * config.HISTORY_TURNS:]
 
     async def reply(self, user_text: str) -> AsyncIterator[str]:
-        """Genera la respuesta frase por frase, en streaming."""
+        """Genera la respuesta frase por frase, en streaming.
+
+        Si el modelo pide `buscar_web`, se dice una frase de espera, se busca y se pide la respuesta
+        con los resultados (una sola ronda de herramientas: simple y con latencia acotada).
+        """
         self._trim()
-        messages = self.history + [{"role": "user", "content": user_text}]
-        full, pending, first = "", "", True
         self.t_first_token = None
+        self._first = True
+        # Fecha y hora van en un system aparte al final: el prefijo (SYSTEM + historial) no cambia.
+        convo = ([{"role": "system", "content": SYSTEM}] + self.history
+                 + [{"role": "system", "content": _now()}, {"role": "user", "content": user_text}])
+        full = ""
+        tools = [search.TOOL] if config.SEARXNG_URL else None
+
+        for round_ in range(2):
+            calls: dict[int, dict] = {}
+            said = ""
+            async for kind, value in self._stream(convo, tools if round_ == 0 else None, calls):
+                said += value + " "
+                yield value
+            full += said
+            if not calls:
+                break
+
+            if not full.strip():
+                filler = "Déjame buscarlo."
+                full += filler + " "
+                yield filler
+            convo.append({
+                "role": "assistant",
+                "content": said.strip() or None,
+                "tool_calls": [
+                    {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"]}}
+                    for c in calls.values()
+                ],
+            })
+            for c in calls.values():
+                convo.append({"role": "tool", "tool_call_id": c["id"], "content": await _run_tool(c)})
+
+        self.history = self.history + [
+            {"role": "user", "content": user_text},
+            {"role": "assistant", "content": full.strip() or "…"},
+        ]
+        self.last_turn = time.monotonic()
+
+    async def _stream(self, convo: list[dict], tools: list | None, calls: dict[int, dict]):
+        """Una llamada en streaming: va entregando frases y acumula en `calls` las herramientas pedidas."""
         if config.DEEPSEEK_THINKING == "disabled":
             extra = {"extra_body": {"thinking": {"type": "disabled"}}}
         else:
             extra = {"reasoning_effort": config.DEEPSEEK_EFFORT}
-        # Fecha y hora van en un system aparte al final: el prefijo (SYSTEM + historial) no cambia.
+        if tools:
+            extra["tools"] = tools
         stream = await self.client.chat.completions.create(
-            model=config.DEEPSEEK_MODEL,
-            max_tokens=1024,
-            messages=[{"role": "system", "content": SYSTEM}] + self.history
-            + [{"role": "system", "content": _now()}, {"role": "user", "content": user_text}],
-            stream=True,
-            **extra,
+            model=config.DEEPSEEK_MODEL, max_tokens=1024, messages=convo, stream=True, **extra,
         )
+        pending = ""
         async for chunk in stream:
             if not chunk.choices:
                 continue
-            text = chunk.choices[0].delta.content or ""  # el razonamiento llega aparte y se ignora
+            delta = chunk.choices[0].delta
+            if self.t_first_token is None and (delta.content or delta.tool_calls):
+                self.t_first_token = time.monotonic()
+            for tc in delta.tool_calls or []:
+                c = calls.setdefault(tc.index, {"id": "", "name": "", "args": ""})
+                c["id"] = tc.id or c["id"]
+                if tc.function:
+                    c["name"] += tc.function.name or ""
+                    c["args"] += tc.function.arguments or ""
+            text = delta.content or ""  # el razonamiento llega aparte y se ignora
             if not text:
                 continue
-            if self.t_first_token is None:
-                self.t_first_token = time.monotonic()
-            full += text
             pending += text
             parts = _SENTENCE_END.split(pending)
-            if first and len(parts) == 1 and (m := _FIRST_CLAUSE.match(pending)):
+            if self._first and len(parts) == 1 and (m := _FIRST_CLAUSE.match(pending)):
                 parts = [m.group(1), m.group(2)]
             for sentence in parts[:-1]:
                 if sentence.strip():
-                    first = False
-                    yield sentence.strip()
+                    self._first = False
+                    yield "sentence", sentence.strip()
             pending = parts[-1]
         if pending.strip():
-            yield pending.strip()
+            yield "sentence", pending.strip()
 
-        self.history = messages + [{"role": "assistant", "content": full or "…"}]
-        self.last_turn = time.monotonic()
+
+async def _run_tool(call: dict) -> str:
+    if call["name"] != "buscar_web":
+        return f"Herramienta desconocida: {call['name']}"
+    try:
+        consulta = json.loads(call["args"] or "{}").get("consulta", "")
+    except ValueError:
+        return "Argumentos inválidos."
+    if not consulta:
+        return "Falta la consulta."
+    return await search.buscar_web(consulta)
 
 
 def describe_error(e: Exception) -> str:

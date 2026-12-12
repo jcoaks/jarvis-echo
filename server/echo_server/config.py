@@ -59,5 +59,11 @@ DEEPSEEK_EFFORT = os.environ.get("DEEPSEEK_EFFORT", "low")  # solo aplica con ra
 HISTORY_TURNS = int(os.environ.get("HISTORY_TURNS", 6))
 HISTORY_TTL_S = int(os.environ.get("HISTORY_TTL_S", 300))
 
+# Búsqueda web (SearXNG en el mismo compose). Vacío = sin búsqueda.
+SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://searxng:8080")
+SEARCH_LANGUAGE = os.environ.get("SEARCH_LANGUAGE", "es")
+SEARCH_RESULTS = int(os.environ.get("SEARCH_RESULTS", 5))
+SEARCH_TIMEOUT_S = _f("SEARCH_TIMEOUT_S", 5)
+
 # Texto → voz.
 PIPER_VOICE = MODELS_DIR / "piper" / os.environ.get("PIPER_VOICE", "es_ES-davefx-medium.onnx")

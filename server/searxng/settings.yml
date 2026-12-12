@@ -1,0 +1,18 @@
+# SearXNG para uso interno del asistente (solo lo consulta echo-server dentro de Docker).
+use_default_settings: true
+
+general:
+  instance_name: "jarvis-echo"
+
+server:
+  # secret_key se toma de la variable SEARXNG_SECRET (ver .env.example)
+  limiter: false        # no es público: sin limitador de bots
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 1
+  default_lang: "es"
+  formats:
+    - html
+    - json              # lo que usa buscar_web

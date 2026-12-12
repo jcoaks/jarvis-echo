@@ -52,6 +52,9 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
   español, con vocabulario de la casa para acertar nombres propios.
 - **Cerebro:** DeepSeek (API compatible con OpenAI) en streaming, con el razonamiento apagado para
   bajar la latencia. Recibe la fecha y hora local en cada turno.
+- **Búsqueda web** para datos actuales (resultados, precios, noticias): DeepSeek decide cuándo usar la
+  herramienta `buscar_web`, que consulta un [SearXNG](https://github.com/searxng/searxng) propio, sin
+  claves ni cuotas. Mientras busca, el Echo dice "Déjame buscarlo.".
 - **Texto a voz local** con [Piper](https://github.com/rhasspy/piper), voz `es_ES-davefx-medium`. Habla
   frase a frase mientras el LLM sigue generando.
 - **Modo conversación:** tras cada respuesta sigue escuchando 7 s sin palabra de activación.
@@ -80,12 +83,14 @@ flowchart LR
     G --> VAD[webrtcvad<br/>fin de frase]
     VAD --> STT[faster-whisper small<br/>int8, español]
     STT --> LLM[DeepSeek<br/>streaming]
+    LLM <-- "buscar_web" --> SX[SearXNG<br/>echo-searxng]
     LLM --> TTS[Piper davefx<br/>22.05 → 16 kHz]
     TTS --> WS2
   end
 
   WS1 <-- "LAN · ws://:8765" --> WS2
   LLM <-- "HTTPS (solo texto)" --> API[(api.deepseek.com)]
+  SX <-- "HTTPS" --> WEB[(buscadores web)]
 ```
 
 **Principio:** el Echo es tonto. Tiene un SoC MediaTek MT8163 y alrededor de 1 GB de RAM, así que no
@@ -142,6 +147,28 @@ sequenceDiagram
   E-->>S: played
   S-->>E: state listening (seguimiento 7 s)
 ```
+
+### Pregunta que necesita internet
+
+```mermaid
+sequenceDiagram
+  participant E as Echo
+  participant S as Servidor
+  participant D as DeepSeek
+  participant X as SearXNG
+  S->>D: pregunta + herramienta buscar_web
+  D-->>S: tool_call buscar_web("…")
+  S-->>E: "Déjame buscarlo." (voz)
+  S->>X: /search?format=json
+  X-->>S: títulos, resúmenes y fechas (top 5)
+  S->>D: resultados (role: tool)
+  D-->>S: respuesta en streaming
+  S-->>E: voz frase a frase
+```
+
+Se hace una sola ronda de herramientas por turno, para mantener la latencia acotada. Las preguntas que
+no necesitan internet no pasan por aquí y no se vuelven más lentas. Los resultados no se guardan en el
+historial: solo queda la respuesta.
 
 ### Arranque del dispositivo
 
@@ -203,6 +230,11 @@ Python 3.11 en Docker. El modelo de whisper, los de openWakeWord y la voz de Pip
 construir la imagen, así que el contenedor arranca sin depender de la red
 (`HF_HUB_OFFLINE=1`).
 
+| Contenedor | Imagen | Puertos |
+|---|---|---|
+| `echo-server` | construida desde `server/Dockerfile` | `8765` (WebSocket, LAN) |
+| `echo-searxng` | `searxng/searxng` con `server/searxng/settings.yml` (JSON activado, sin limitador) | ninguno: solo lo ve `echo-server` |
+
 | Módulo | Rol |
 |---|---|
 | `echo_server/__main__.py` | Servidor WebSocket y máquina de estados por conexión (`Session`), tiempos por tramo en el log. |
@@ -210,7 +242,8 @@ construir la imagen, así que el contenedor arranca sin depender de la red
 | `wake.py` | openWakeWord (backend ONNX), bloques de 80 ms. |
 | `endpoint.py` | webrtcvad: fin de frase, tiempo sin habla y duración máxima (12 s). |
 | `stt.py` | faster-whisper `small` int8, `temperature=0` (sin reintentos), sin timestamps, `initial_prompt` con vocabulario y filtro de alucinaciones ("Amara.org", "gracias por ver"…). |
-| `brain.py` | DeepSeek por SDK `openai`, streaming, razonamiento apagado, historial corto (6 turnos, 5 min), fecha y hora en un *system* aparte (el prefijo no cambia) y corte por frases (la primera también por coma). |
+| `brain.py` | DeepSeek por SDK `openai`, streaming, razonamiento apagado, historial corto (6 turnos, 5 min), fecha y hora en un *system* aparte (el prefijo no cambia), corte por frases (la primera también por coma) y bucle de herramientas (una ronda, *tool calls* acumulados del stream). |
+| `search.py` | Herramienta `buscar_web`: consulta SearXNG (`format=json`) y devuelve respuestas directas, infobox y los 5 mejores resultados (≤ 2500 caracteres). Si falla, lo informa al modelo sin romper la respuesta. |
 | `tts.py` | Piper → numpy → remuestreo con `soxr` a 16 kHz. |
 | `sweep.py` | Herramienta offline: pasa un WAV por openWakeWord con varias ganancias. |
 | `download_models.py` | Descarga los modelos al construir la imagen. |
@@ -249,6 +282,7 @@ construir la imagen, así que el contenedor arranca sin depender de la red
 git clone https://github.com/<usuario>/jarvis-echo.git
 cd jarvis-echo/server
 cp .env.example .env        # completar DEEPSEEK_API_KEY y, opcionalmente, la personalización
+echo "SEARXNG_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 docker logs -f echo-server  # "escuchando en ws://0.0.0.0:8765 · palabra «Hey Jarvis» …"
 ```
@@ -295,6 +329,9 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | Variable | Defecto | Descripción |
 |---|---|---|
 | `DEEPSEEK_API_KEY` | — | **Obligatoria.** |
+| `SEARXNG_SECRET` | — | **Obligatoria.** Clave interna de SearXNG (cualquier valor aleatorio). |
+| `SEARXNG_URL` | `http://searxng:8080` | Vacío desactiva la búsqueda web. |
+| `SEARCH_LANGUAGE` / `SEARCH_RESULTS` / `SEARCH_TIMEOUT_S` | `es` / `5` / `5` | Idioma, cantidad de resultados y timeout de la búsqueda. |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | Modelo de chat. |
 | `DEEPSEEK_THINKING` | `disabled` | `enabled` activa el razonamiento, con mucha más latencia. |
 | `DEEPSEEK_EFFORT` | `low` | Solo con el razonamiento activado. |
@@ -354,6 +391,7 @@ Medido en un i5-1135G7 con DeepSeek `deepseek-flash`.
 | DeepSeek, primera palabra (razonamiento apagado) | 0.5–1.1 s |
 | Piper, primera frase | 0.1–0.3 s |
 | **Total, desde que dejas de hablar hasta la primera palabra hablada** | **~3.3–4 s** |
+| Con búsqueda web: "Déjame buscarlo" / respuesta completa (tras whisper) | ~1.1–1.4 s / ~2.5–3.1 s |
 
 Alternativas medidas y descartadas:
 
@@ -421,7 +459,7 @@ Datos del hardware de audio (LineageOS en `checkers`):
 - [ ] **Herramientas (tool use):** abrir la reja (con confirmación por voz), estado de la red y de la
       luz, Plex, avisos por Telegram.
 - [ ] **Latencia:** transcripción especulativa durante la pausa, o más CPU.
-- [ ] **Búsqueda web** para preguntas de actualidad (resultados, noticias).
+- [x] **Búsqueda web** para preguntas de actualidad (SearXNG propio + herramienta `buscar_web`).
 - [ ] **Más satélites** (laptops viejas con micrófono USB) con el mismo protocolo.
 - [ ] **Modo kiosco completo** (Device Owner + Lock Task) para bloquear el equipo por completo.
 
@@ -443,7 +481,8 @@ jarvis-echo/
     ├── .env.example
     ├── requirements.txt
     ├── download_models.py
-    └── echo_server/               # __main__, audio, wake, endpoint, stt, brain, tts, sweep, config
+    ├── searxng/settings.yml       # buscador interno para buscar_web
+    └── echo_server/               # __main__, audio, wake, endpoint, stt, brain, search, tts, sweep, config
 ```
 
 ## Licencia
@@ -461,3 +500,4 @@ dependencias de terceros mantienen sus propias licencias (abajo).
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk): SIL Open Font License
   (`android/app/src/main/assets/fonts/SpaceGrotesk-OFL.txt`).
 - [webrtcvad](https://github.com/wiseman/py-webrtcvad) (MIT), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0).
+- [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0): se usa como servicio aparte, sin modificar.
