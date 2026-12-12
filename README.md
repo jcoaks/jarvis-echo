@@ -219,7 +219,7 @@ Kotlin, Views sin Compose (para ahorrar RAM), OkHttp. `minSdk`/`targetSdk` 30 (A
 | Archivo | Rol |
 |---|---|
 | `AudioStreamService.kt` | Servicio en primer plano: captura 16 kHz en bloques de 20 ms (fuente `VOICE_RECOGNITION` por defecto), envía audio crudo, reproduce la cola (audio + marcas `say`), avisa `played`, reconecta solo, mide dBFS y detecta "micrófono en ceros" (1 s de muestras exactamente 0). |
-| `MainActivity.kt` | Pantalla 960×480 diseño "Conversación". Es la actividad HOME. Tocar la hora muestra una línea de diagnóstico (fuente, dBFS, KB enviados). Ignora "atrás". |
+| `MainActivity.kt` | Pantalla 960×480 diseño "Conversación". Es la actividad HOME. Franja izquierda: fecha, hora (ajustada al ancho), onda, estado y conexión; derecha: la conversación. Ignora "atrás". |
 | `WaveView.kt` | Nueve barras que siguen el nivel del micrófono (escuchando) o de la reproducción (respondiendo). |
 | `MaxHeightScrollView.kt` | Scroll de la respuesta con alto máximo. |
 | `assets/fonts/SpaceGrotesk.ttf` | Tipografía de títulos (OFL). El resto usa la fuente del sistema. |
@@ -377,8 +377,8 @@ docker exec echo-server python -m echo_server.sweep /data/raw_XXXX.wav
 docker compose up -d && sudo rm -f data/raw_*.wav  # apagar y borrar
 ```
 
-En el Echo, tocar la hora muestra la fuente de audio, los dBFS del micrófono y los KB enviados. Con
-`adb logcat -s EchoSat` se ve la conexión y las alertas de "micrófono en ceros".
+En el Echo, `adb logcat -s EchoSat` muestra la conexión y las alertas de "micrófono en ceros". El nivel
+del micrófono se ve en el log del servidor (`nivel último minuto`).
 
 ## Rendimiento medido
 

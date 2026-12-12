@@ -30,12 +30,13 @@ class WaveView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val maxH = height.toFloat()
+        val offset = (width - (count * barW + (count - 1) * gap)) / 2f  // centradas en la franja
         var moving = false
         for (i in 0 until count) {
             val t = target[i].coerceIn(minH, maxH)
             current[i] += (t - current[i]) * 0.35f
             if (kotlin.math.abs(t - current[i]) > 0.5f) moving = true
-            val x = i * (barW + gap)
+            val x = offset + i * (barW + gap)
             val h = current[i]
             rect.set(x, (maxH - h) / 2f, x + barW, (maxH + h) / 2f)
             canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
