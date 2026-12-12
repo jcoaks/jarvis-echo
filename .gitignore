@@ -1,0 +1,28 @@
+# Secretos y configuración local
+.env
+android/local.properties
+
+# Notas privadas del proyecto (contexto de la casa, red, dispositivos)
+CLAUDE.md
+.claude/
+
+# Audio: grabaciones de diagnóstico, nunca al repo
+*.wav
+server/recordings/
+server/data/
+
+# Python
+server/.venv/
+__pycache__/
+*.pyc
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+.kotlin/
+
+# Sistema
+.DS_Store
