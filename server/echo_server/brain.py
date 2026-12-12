@@ -15,7 +15,8 @@ from openai import AsyncOpenAI
 
 from . import config, search
 
-SYSTEM = config.ASSISTANT_CONTEXT + """ Te escuchan por un parlante, \
+SYSTEM = config.ASSISTANT_CONTEXT + """ Te puede hablar cualquier persona de la casa y no sabes \
+quién es: no la llames por su nombre ni des por hecho quién te habla. Te escuchan por un parlante, \
 así que respondes en español, hablado y natural: una o dos frases cortas (hasta cuatro solo si te \
 piden detalle o una historia), sin listas, sin markdown, \
 sin emojis y sin símbolos que no se puedan leer en voz alta. Escribe los números y las horas como se \
