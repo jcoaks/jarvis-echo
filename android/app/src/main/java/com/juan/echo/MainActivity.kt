@@ -188,10 +188,16 @@ class MainActivity : Activity() {
         // Conversación
         val empty = state == "offline" || state == "idle" || (s.user.isEmpty() && s.reply.isEmpty())
         emptyText.visibility = if (empty) View.VISIBLE else View.GONE
-        emptyText.text = if (state == "offline")
-            "No llego al servidor. Revisa que esté encendido."
-        else
-            "Habla con normalidad, te escucho desde aquí."
+        if (state == "offline") {
+            emptyText.maxLines = 3
+            emptyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32f)
+            emptyText.text = "No llego al servidor. Revisa que esté encendido."
+        } else {
+            // En una sola línea: se achica si la palabra de activación es larga.
+            emptyText.maxLines = 1
+            emptyText.text = "Di «${s.wakeWord.ifEmpty { WAKE_WORD }}» cuando me necesites."
+            fitOneLine(emptyText, maxPx = 32f, availablePx = 960f - 260f - 112f)
+        }
         userBlock.visibility = if (!empty && s.user.isNotEmpty()) View.VISIBLE else View.GONE
         userText.text = s.user
         // Mientras habla, solo lo que ya sonó (el servidor manda el texto antes que la voz).
@@ -200,6 +206,17 @@ class MainActivity : Activity() {
         replyBlock.visibility = if (showReply) View.VISIBLE else View.GONE
         setReply(shown.ifEmpty { "…" })
         replyText.setTextColor(if (state == "thinking") MUTED else REPLY)
+    }
+
+    /** Tamaño más grande (hasta maxPx) con el que el texto cabe en una línea. */
+    private fun fitOneLine(view: TextView, maxPx: Float, availablePx: Float) {
+        var size = maxPx
+        while (size > 18f) {
+            view.paint.textSize = size
+            if (view.paint.measureText(view.text.toString()) <= availablePx) break
+            size -= 1f
+        }
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
     /** La hora más grande que quepa en la franja (200 px útiles) junto a "p. m.". */
