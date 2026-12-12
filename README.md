@@ -55,7 +55,8 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
 - **Búsqueda web** para datos actuales (resultados, precios, noticias): DeepSeek decide cuándo usar la
   herramienta `buscar_web`, que consulta un [SearXNG](https://github.com/searxng/searxng) propio, sin
   claves ni cuotas. Mientras busca, el Echo dice "Déjame buscarlo.".
-- **Texto a voz local** con [Piper](https://github.com/rhasspy/piper), voz `es_ES-davefx-medium`. Habla
+- **Texto a voz local** con [Piper](https://github.com/rhasspy/piper), voz `es_AR-daniela-high` (también
+  incluida `es_ES-davefx-medium`, más rápida). Habla
   frase a frase mientras el LLM sigue generando.
 - **Modo conversación:** tras cada respuesta sigue escuchando 7 s sin palabra de activación.
 - **Aviso sonoro** apenas termina tu frase ("te escuché"), mientras se transcribe.
@@ -84,7 +85,7 @@ flowchart LR
     VAD --> STT[faster-whisper small<br/>int8, español]
     STT --> LLM[DeepSeek<br/>streaming]
     LLM <-- "buscar_web" --> SX[SearXNG<br/>echo-searxng]
-    LLM --> TTS[Piper davefx<br/>22.05 → 16 kHz]
+    LLM --> TTS[Piper daniela<br/>22.05 → 16 kHz]
     TTS --> WS2
   end
 
@@ -348,7 +349,7 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | `FOLLOWUP_WINDOW_MS` | `7000` | Ventana del modo conversación. |
 | `MAX_UTTERANCE_MS` | `12000` | Duración máxima de una frase. |
 | `HISTORY_TURNS` / `HISTORY_TTL_S` | `6` / `300` | Memoria de la conversación. |
-| `PIPER_VOICE` | `es_ES-davefx-medium.onnx` | Voz de Piper, que debe existir en `/models/piper`. |
+| `PIPER_VOICE` | `es_AR-daniela-high.onnx` | Voz de Piper. Incluidas en la imagen: `es_AR-daniela-high` y `es_ES-davefx-medium`; para otra, agregarla a `VOICES` en `download_models.py` y reconstruir. |
 | `DEBUG_RAW_DIR` | vacío | Diagnóstico: guarda el audio crudo de cada conexión. **Graba todo; borrar después.** |
 
 ## Operación y diagnóstico
@@ -389,7 +390,7 @@ Medido en un i5-1135G7 con DeepSeek `deepseek-flash`.
 | Silencio que cierra la frase | 0.6 s |
 | faster-whisper `small` int8, 8 hilos | ~1.8–2.2 s (casi fijo: siempre procesa una ventana de 30 s) |
 | DeepSeek, primera palabra (razonamiento apagado) | 0.5–1.1 s |
-| Piper, primera frase | 0.1–0.3 s |
+| Piper, primera frase | `daniela-high` 0.6–2 s · `davefx-medium` 0.1–0.3 s (ambas más rápidas que tiempo real) |
 | **Total, desde que dejas de hablar hasta la primera palabra hablada** | **~3.3–4 s** |
 | Con búsqueda web: "Déjame buscarlo" / respuesta completa (tras whisper) | ~1.1–1.4 s / ~2.5–3.1 s |
 
@@ -496,7 +497,7 @@ dependencias de terceros mantienen sus propias licencias (abajo).
   preentrenados tienen su propia licencia (CC BY-NC-SA 4.0 en el caso de los incluidos).
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) y los modelos Whisper de OpenAI (MIT).
 - [Piper](https://github.com/rhasspy/piper): las voces tienen licencias propias; ver la ficha de
-  `es_ES-davefx-medium` en [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
+  `es_AR-daniela-high` y `es_ES-davefx-medium` en [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk): SIL Open Font License
   (`android/app/src/main/assets/fonts/SpaceGrotesk-OFL.txt`).
 - [webrtcvad](https://github.com/wiseman/py-webrtcvad) (MIT), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0).

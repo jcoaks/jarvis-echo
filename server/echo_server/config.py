@@ -66,4 +66,5 @@ SEARCH_RESULTS = int(os.environ.get("SEARCH_RESULTS", 5))
 SEARCH_TIMEOUT_S = _f("SEARCH_TIMEOUT_S", 5)
 
 # Texto → voz.
-PIPER_VOICE = MODELS_DIR / "piper" / os.environ.get("PIPER_VOICE", "es_ES-davefx-medium.onnx")
+# Voces incluidas en la imagen: ver VOICES en download_models.py.
+PIPER_VOICE = MODELS_DIR / "piper" / os.environ.get("PIPER_VOICE", "es_AR-daniela-high.onnx")

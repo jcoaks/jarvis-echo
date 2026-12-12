@@ -16,14 +16,21 @@ from faster_whisper import WhisperModel
 
 WhisperModel("small", device="cpu", compute_type="int8", download_root=str(MODELS / "whisper"))
 
-# Piper: voz en español de España "davefx" (calidad media, 22.05 kHz).
+# Piper: voces en español incluidas en la imagen (se elige con PIPER_VOICE).
+# Catálogo completo: https://huggingface.co/rhasspy/piper-voices (voices.json)
+VOICES = {
+    "es_AR-daniela-high": "es/es_AR/daniela/high/",   # por defecto: Argentina, alta calidad
+    "es_ES-davefx-medium": "es/es_ES/davefx/medium/",  # España, calidad media
+}
 voice_dir = MODELS / "piper"
 voice_dir.mkdir(parents=True, exist_ok=True)
-base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/"
-for name in ("es_ES-davefx-medium.onnx", "es_ES-davefx-medium.onnx.json"):
-    dest = voice_dir / name
-    if not dest.exists():
-        print("descargando", name)
-        urllib.request.urlretrieve(base + name, dest)
+for voice, path in VOICES.items():
+    for ext in (".onnx", ".onnx.json"):
+        dest = voice_dir / (voice + ext)
+        if not dest.exists():
+            print("descargando", dest.name)
+            urllib.request.urlretrieve(
+                f"https://huggingface.co/rhasspy/piper-voices/resolve/main/{path}{voice}{ext}", dest
+            )
 
 print("modelos listos en", MODELS)
