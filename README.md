@@ -38,7 +38,8 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
 12. [Decisiones de diseño](#decisiones-de-diseño)
 13. [Hoja de ruta](#hoja-de-ruta)
 14. [Estructura del repositorio](#estructura-del-repositorio)
-15. [Licencias de terceros](#licencias-de-terceros)
+15. [Licencia](#licencia)
+16. [Licencias de terceros](#licencias-de-terceros)
 
 ---
 
@@ -429,6 +430,7 @@ Datos del hardware de audio (LineageOS en `checkers`):
 ```
 jarvis-echo/
 ├── README.md
+├── LICENSE                        # MIT
 ├── android/                       # app del satélite (Kotlin)
 │   ├── app/build.gradle.kts       # URL por defecto desde local.properties (echo.serverUrl)
 │   └── app/src/main/
@@ -443,6 +445,11 @@ jarvis-echo/
     ├── download_models.py
     └── echo_server/               # __main__, audio, wake, endpoint, stt, brain, tts, sweep, config
 ```
+
+## Licencia
+
+El código de este repositorio se publica bajo la [licencia MIT](LICENSE). Los modelos y las
+dependencias de terceros mantienen sus propias licencias (abajo).
 
 ## Licencias de terceros
 
