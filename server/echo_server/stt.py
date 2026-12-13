@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 from faster_whisper import WhisperModel
 
@@ -28,13 +30,29 @@ class Transcriber:
             initial_prompt=config.WHISPER_PROMPT,
             condition_on_previous_text=False,
             vad_filter=False,
+            # Con ruido de fondo whisper entra en bucle ("la casa de la casa de la casa…") y tarda
+            # segundos generándolo: una frase de 12 s nunca pasa de ~100 tokens.
+            max_new_tokens=120,
         )
         # Whisper inventa texto sobre ruido o silencio: descartar segmentos dudosos.
-        kept = [s.text for s in segments if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0)]
+        kept = [s.text for s in segments
+                if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0)
+                and s.compression_ratio <= 2.4]  # muy comprimible = texto en bucle (umbral de OpenAI)
         text = "".join(kept).strip()
-        if any(h in text.lower() for h in _HALLUCINATIONS):
+        if any(h in text.lower() for h in _HALLUCINATIONS) or _looping(text):
             return ""
         return text
+
+
+def _looping(text: str) -> bool:
+    """Texto repetitivo: pocas palabras distintas para su largo, o un trigrama repetido muchas veces."""
+    words = re.findall(r"\w+", text.lower())
+    if len(words) < 8:
+        return False
+    if len(set(words)) / len(words) < 0.3:
+        return True
+    trigrams = [" ".join(words[i:i + 3]) for i in range(len(words) - 2)]
+    return max(trigrams.count(t) for t in set(trigrams)) >= 4
 
 
 # Frases típicas que whisper alucina en español con audio vacío o ruido.

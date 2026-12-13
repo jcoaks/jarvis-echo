@@ -131,7 +131,8 @@ class Session:
             return
         self.wake.reset()
         self.wake_peak, self.wake_peak_t = 0.0, time.monotonic()
-        self.endpoint.reset(config.FOLLOWUP_WINDOW_MS if followup else None)
+        # En modo conversación nadie dijo la palabra: pedir más voz real para no tomar ruido por una frase.
+        self.endpoint.reset(config.FOLLOWUP_WINDOW_MS, 400) if followup else self.endpoint.reset()
         self.state = "listening"
         await self.ws.send(state_msg("listening", reply=reply))
 

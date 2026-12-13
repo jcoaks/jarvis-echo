@@ -13,8 +13,9 @@ class Endpointer:
         self.vad = webrtcvad.Vad(config.VAD_MODE)
         self.reset()
 
-    def reset(self, no_speech_timeout_ms: int | None = None):
+    def reset(self, no_speech_timeout_ms: int | None = None, min_speech_ms: int = 200):
         self.no_speech_timeout_ms = no_speech_timeout_ms or config.NO_SPEECH_TIMEOUT_MS
+        self.min_speech_ms = min_speech_ms
         self.audio: list[np.ndarray] = []
         self.pending = np.zeros(0, dtype=np.int16)
         self.elapsed_ms = 0
@@ -34,9 +35,9 @@ class Endpointer:
             else:
                 self.silence_ms += 20
 
-            if self.speech_ms >= 200 and self.silence_ms >= config.END_SILENCE_MS:
+            if self.speech_ms >= self.min_speech_ms and self.silence_ms >= config.END_SILENCE_MS:
                 return "end"
-            if self.speech_ms < 200 and self.elapsed_ms >= self.no_speech_timeout_ms:
+            if self.speech_ms < self.min_speech_ms and self.elapsed_ms >= self.no_speech_timeout_ms:
                 return "timeout"
             if self.elapsed_ms >= config.MAX_UTTERANCE_MS:
                 return "end"
