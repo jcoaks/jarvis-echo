@@ -1,6 +1,6 @@
 import numpy as np
 import soxr
-from piper import PiperVoice, SynthesisConfig
+from piper_tts import PiperVoice, SynthesisConfig
 
 from . import config
 
