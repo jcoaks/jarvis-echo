@@ -307,7 +307,11 @@ docker logs -f echo-server  # "escuchando en ws://0.0.0.0:8765 · palabra «Hey 
 Luego abre el panel en `http://IP_DEL_SERVIDOR:8770` y crea la contraseña (o ponla antes en
 `PANEL_PASSWORD`).
 
-Para actualizar, `docker compose up -d --build`. Si cambias el `.env`, usa `docker compose up -d`:
+Para actualizar, `docker compose up -d --build`. Las dependencias están fijadas: las directas en
+`requirements.txt` y todas (incluidas las indirectas) en `constraints.txt`, así que reconstruir no cambia
+versiones por sorpresa. Para actualizar una librería, cambia su número en `requirements.txt` y en
+`constraints.txt`, reconstruye y prueba; luego regenera el archivo con
+`docker exec echo-server pip freeze` (conservando el encabezado). Si cambias el `.env`, usa `docker compose up -d`:
 `restart` no vuelve a leer el `.env`.
 
 ### 2. App

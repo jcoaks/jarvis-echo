@@ -7,8 +7,8 @@ ENV PYTHONUNBUFFERED=1 \
     MODELS_DIR=/models
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY requirements.txt constraints.txt ./
+RUN pip install -r requirements.txt -c constraints.txt
 
 # Modelos dentro de la imagen: arranque sin descargas y sin depender de la red.
 COPY download_models.py .

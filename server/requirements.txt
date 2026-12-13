@@ -1,10 +1,13 @@
-openai>=1.50,<3
-websockets>=13
-numpy<2.3
-openwakeword==0.6.0
-onnxruntime>=1.18
-faster-whisper>=1.1
-webrtcvad-wheels>=2.0.14
-piper-tts==1.9.1
-soxr>=0.5
-aiohttp>=3.9
+# Dependencias directas, con la versión exacta probada. Para actualizar una: cambiar su número,
+# `docker compose up -d --build` y probar. Las dependencias indirectas quedan fijas en constraints.txt.
+aiohttp==3.14.5           # panel web
+faster-whisper==1.2.1     # voz → texto
+httpx==0.29.0             # SearXNG, Plex, Radarr, Sonarr
+numpy==2.2.6
+onnxruntime==1.32.0       # openWakeWord y Piper
+openai==2.54.0            # SDK para DeepSeek (API compatible con OpenAI)
+openwakeword==0.6.0       # palabra de activación
+piper-tts==1.9.1          # texto → voz
+soxr==1.2.0               # remuestreo de la voz a 16 kHz
+webrtcvad-wheels==2.0.14.post1  # fin de frase
+websockets==17.4          # conexión con los satélites
