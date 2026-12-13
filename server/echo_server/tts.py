@@ -1,6 +1,6 @@
 import numpy as np
 import soxr
-from piper import PiperVoice
+from piper import PiperVoice, SynthesisConfig
 
 from . import config
 
@@ -8,12 +8,14 @@ from . import config
 class Speaker:
     """Piper → PCM16 mono 16 kHz (lo que reproduce el Echo)."""
 
-    def __init__(self):
-        self.voice = PiperVoice.load(str(config.PIPER_VOICE))
+    def __init__(self, name: str):
+        self.name = name
+        self.voice = PiperVoice.load(str(config.MODELS_DIR / "piper" / f"{name}.onnx"))
         self.rate = self.voice.config.sample_rate
 
-    def synthesize(self, text: str) -> bytes:
-        parts = [chunk.audio_int16_array for chunk in self.voice.synthesize(text)]
+    def synthesize(self, text: str, speed: float | None = None) -> bytes:
+        syn = SynthesisConfig(length_scale=1.0 / (speed or config.VOICE_SPEED))
+        parts = [chunk.audio_int16_array for chunk in self.voice.synthesize(text, syn_config=syn)]
         if not parts:
             return b""
         audio = np.concatenate(parts).astype(np.float32) / 32768.0

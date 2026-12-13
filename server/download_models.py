@@ -11,10 +11,11 @@ import openwakeword.utils
 
 openwakeword.utils.download_models()
 
-# faster-whisper small (CTranslate2).
+# faster-whisper (CTranslate2): small por defecto; base como opción rápida en el panel.
 from faster_whisper import WhisperModel
 
-WhisperModel("small", device="cpu", compute_type="int8", download_root=str(MODELS / "whisper"))
+for size in ("small", "base"):
+    WhisperModel(size, device="cpu", compute_type="int8", download_root=str(MODELS / "whisper"))
 
 # Piper: voces en español incluidas en la imagen (se elige con PIPER_VOICE).
 # Catálogo completo: https://huggingface.co/rhasspy/piper-voices (voices.json)

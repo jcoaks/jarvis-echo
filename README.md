@@ -32,6 +32,7 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
 6. [Requisitos](#requisitos)
 7. [Instalación](#instalación)
 8. [Configuración](#configuración)
+   - [Panel web](#panel-web)
 9. [Operación y diagnóstico](#operación-y-diagnóstico)
 10. [Rendimiento medido](#rendimiento-medido)
 11. [Problemas conocidos y soluciones](#problemas-conocidos-y-soluciones)
@@ -64,6 +65,9 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
   y la respuesta. El texto aparece al ritmo de la voz, con scroll automático.
 - **El Echo como dispositivo dedicado:** la app es el *launcher* (rol HOME), arranca sola al encender,
   reconecta sola y mantiene la pantalla encendida.
+- **Panel web de configuración** (puerto `8770`, solo LAN, con contraseña): estado, gráfica en vivo
+  del puntaje de la palabra de activación, voz con prueba en el Echo, modelo y personalidad, escucha,
+  actividad con desglose de latencia y seguridad. Los cambios se aplican sin reiniciar.
 - **Robustez:** detecta si el micrófono entrega ceros exactos, descarta alucinaciones típicas de
   whisper, aplica un timeout corto al LLM y dice los errores en voz alta.
 
@@ -201,7 +205,7 @@ Puerto `8765`, sin TLS (solo LAN). Mensajes binarios = audio PCM16 little-endian
 
 | Dirección | Mensaje | Cuándo |
 |---|---|---|
-| Echo → servidor | `{"type":"hello","device","sample_rate":16000,"channels":1,"format":"s16le","frame_ms":20,"source"}` | Al conectar |
+| Echo → servidor | `{"type":"hello","device","sample_rate":16000,"channels":1,"format":"s16le","frame_ms":20,"source","token"}` | Al conectar. `token` (o `?token=` en la URL) solo se exige si se activa en el panel |
 | Echo → servidor | binario, 640 bytes (20 ms) | Continuo |
 | Echo → servidor | `{"type":"played"}` | Cuando el parlante terminó de sonar todo lo recibido |
 | Servidor → Echo | `{"type":"config","wake_word":"Hey Jarvis"}` | Al conectar; la app muestra esa palabra |
@@ -233,7 +237,7 @@ construir la imagen, así que el contenedor arranca sin depender de la red
 
 | Contenedor | Imagen | Puertos |
 |---|---|---|
-| `echo-server` | construida desde `server/Dockerfile` | `8765` (WebSocket, LAN) |
+| `echo-server` | construida desde `server/Dockerfile` | `8765` (WebSocket, LAN) y `8770` (panel web, LAN) |
 | `echo-searxng` | `searxng/searxng` con `server/searxng/settings.yml` (JSON activado, sin limitador) | ninguno: solo lo ve `echo-server` |
 
 | Módulo | Rol |
@@ -246,6 +250,9 @@ construir la imagen, así que el contenedor arranca sin depender de la red
 | `brain.py` | DeepSeek por SDK `openai`, streaming, razonamiento apagado, historial corto (6 turnos, 5 min), fecha y hora en un *system* aparte (el prefijo no cambia), corte por frases (la primera también por coma) y bucle de herramientas (una ronda, *tool calls* acumulados del stream). |
 | `search.py` | Herramienta `buscar_web`: consulta SearXNG (`format=json`) y devuelve respuestas directas, infobox y los 5 mejores resultados (≤ 2500 caracteres). Si falla, lo informa al modelo sin romper la respuesta. |
 | `tts.py` | Piper → numpy → remuestreo con `soxr` a 16 kHz. |
+| `settings.py` | Ajustes que cambia el panel (validados, guardados en `data/config.json`, aplicados en caliente) y secretos del panel (`data/secrets.json`, permisos 600). |
+| `runtime.py` | Estado compartido: modelos cargados (cambio de voz y de whisper en caliente), satélites conectados, puntaje de la palabra en vivo y actividad (`data/activity.jsonl`, 7 días). |
+| `panel.py` + `static/panel.html` | Panel web (aiohttp + HTML/JS sin dependencias): API JSON, sesión por cookie, solo IPs privadas o Tailscale. |
 | `sweep.py` | Herramienta offline: pasa un WAV por openWakeWord con varias ganancias. |
 | `download_models.py` | Descarga los modelos al construir la imagen. |
 
@@ -287,6 +294,9 @@ echo "SEARXNG_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 docker logs -f echo-server  # "escuchando en ws://0.0.0.0:8765 · palabra «Hey Jarvis» …"
 ```
+
+Luego abre el panel en `http://IP_DEL_SERVIDOR:8770` y crea la contraseña (o ponla antes en
+`PANEL_PASSWORD`).
 
 Para actualizar, `docker compose up -d --build`. Si cambias el `.env`, usa `docker compose up -d`:
 `restart` no vuelve a leer el `.env`.
@@ -349,8 +359,31 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | `FOLLOWUP_WINDOW_MS` | `7000` | Ventana del modo conversación. |
 | `MAX_UTTERANCE_MS` | `12000` | Duración máxima de una frase. |
 | `HISTORY_TURNS` / `HISTORY_TTL_S` | `6` / `300` | Memoria de la conversación. |
-| `PIPER_VOICE` | `es_AR-daniela-high.onnx` | Voz de Piper. Incluidas en la imagen: `es_AR-daniela-high` y `es_ES-davefx-medium`; para otra, agregarla a `VOICES` en `download_models.py` y reconstruir. |
+| `PIPER_VOICE` / `VOICE_SPEED` | `es_AR-daniela-high` / `1.0` | Voz de Piper. Incluidas en la imagen: `es_AR-daniela-high` y `es_ES-davefx-medium`; para otra, agregarla a `VOICES` en `download_models.py` y reconstruir. |
 | `DEBUG_RAW_DIR` | vacío | Diagnóstico: guarda el audio crudo de cada conexión. **Graba todo; borrar después.** |
+| `REPLY_LENGTH` | `normal` | Largo de las respuestas: `corta`, `normal` o `detallada`. |
+| `EARCON` | `true` | Sonido corto al terminar de hablar. |
+| `PANEL_PORT` / `PANEL_PASSWORD` | `8770` / vacío | Panel web. Sin contraseña, el panel pide crearla la primera vez. |
+| `REQUIRE_TOKEN` | `false` | Exigir el token de satélite al conectar (el token se ve en el panel). |
+| `KEEP_HISTORY` | `true` | Guardar el historial de conversaciones (texto y tiempos) 7 días. |
+
+### Panel web
+
+`http://IP_DEL_SERVIDOR:8770`. Lo sirve el mismo `echo-server`, así que cambia en vivo lo que hace el
+servidor de voz.
+
+- **Acceso:** solo responde a IPs privadas (LAN) o de Tailscale; contraseña (hash PBKDF2 en
+  `data/secrets.json`), sesión en cookie `HttpOnly` + `SameSite=Strict`, y las escrituras exigen JSON.
+  No lo expongas a internet; para entrar desde fuera, usa Tailscale.
+- **Prioridad:** lo guardado desde el panel (`data/config.json`) manda sobre `.env`. Para volver a los
+  valores del `.env`, borra `data/config.json` y reinicia.
+- **En caliente:** umbral, ganancia, silencio, ventana de conversación, contexto, largo, búsqueda,
+  modelo y razonamiento valen desde el siguiente turno. Voz y modelo de whisper recargan el modelo
+  (unos segundos). La grabación de diagnóstico empieza en la siguiente conexión.
+- **Secretos:** la clave de DeepSeek se puede reemplazar desde el panel, pero nunca se muestra.
+- **Pantallas:** Estado, Palabra de activación (puntaje en vivo, umbral con vista previa y
+  "grabar 30 s" que sugiere un umbral), Voz, Inteligencia, Escucha, Actividad y Seguridad (token de
+  satélites, aviso si el ADB por red del Echo está abierto, contraseña).
 
 ## Operación y diagnóstico
 
@@ -455,8 +488,9 @@ Datos del hardware de audio (LineageOS en `checkers`):
 - [ ] **Palabra de activación propia en español** (candidata: "Oye Vega") entrenada con openWakeWord:
       voces sintéticas de Piper más grabaciones reales del usuario, y quizá un *verifier model* por
       hablante.
-- [ ] **Token compartido** en el `hello`: hoy cualquier equipo de la LAN puede conectarse al puerto
-      8765. Es obligatorio antes de conectar acciones físicas.
+- [x] **Panel web de configuración** (puerto 8770, solo LAN).
+- [ ] **Token de satélite en la app:** el servidor ya lo soporta (se activa en el panel); falta que la
+      app Android lo mande en el `hello`. Obligatorio antes de conectar acciones físicas.
 - [ ] **Herramientas (tool use):** abrir la reja (con confirmación por voz), estado de la red y de la
       luz, Plex, avisos por Telegram.
 - [ ] **Latencia:** transcripción especulativa durante la pausa, o más CPU.
@@ -484,6 +518,8 @@ jarvis-echo/
     ├── download_models.py
     ├── searxng/settings.yml       # buscador interno para buscar_web
     └── echo_server/               # __main__, audio, wake, endpoint, stt, brain, search, tts, sweep, config
+        ├── settings.py, runtime.py, panel.py   # panel web: ajustes en caliente, estado, API
+        └── static/panel.html                   # interfaz del panel (sin dependencias)
 ```
 
 ## Licencia

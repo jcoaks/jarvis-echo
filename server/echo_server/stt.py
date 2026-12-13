@@ -5,9 +5,10 @@ from . import config
 
 
 class Transcriber:
-    def __init__(self):
+    def __init__(self, name: str):
+        self.name = name
         self.model = WhisperModel(
-            config.WHISPER_MODEL,
+            name,
             device="cpu",
             compute_type="int8",
             cpu_threads=config.WHISPER_THREADS,

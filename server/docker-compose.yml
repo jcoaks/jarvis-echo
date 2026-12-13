@@ -10,9 +10,10 @@ services:
       DEBUG_RAW_DIR: ${DEBUG_RAW_DIR:-}   # diagnóstico: DEBUG_RAW_DIR=/data docker compose up -d
     depends_on: [searxng]
     ports:
-      - "8765:8765"
+      - "8765:8765"   # satélites (WebSocket)
+      - "8770:8770"   # panel web de configuración (solo responde a IPs de la LAN / Tailscale)
     volumes:
-      - ./data:/data   # grabaciones de diagnóstico (DEBUG_RAW_DIR=/data)
+      - ./data:/data   # ajustes del panel, secretos, historial y grabaciones de diagnóstico
 
   # Buscador para la herramienta buscar_web: sin claves ni cuotas, solo accesible desde `server`.
   searxng:

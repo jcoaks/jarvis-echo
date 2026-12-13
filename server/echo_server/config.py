@@ -6,9 +6,25 @@ def _f(name: str, default: float) -> float:
     return float(os.environ.get(name, default))
 
 
+def _b(name: str, default: bool) -> bool:
+    return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "si", "sí", "on")
+
+
+# Estos valores son los de arranque (.env). El panel web puede cambiar muchos en caliente: los guarda
+# en DATA_DIR/config.json, que manda sobre .env (ver settings.py). Por eso el código lee `config.X` en
+# cada uso en vez de copiarlo al importar.
+
 PORT = int(os.environ.get("PORT", 8765))
+PANEL_PORT = int(os.environ.get("PANEL_PORT", 8770))  # panel web de configuración (solo LAN)
 SAMPLE_RATE = 16000
 MODELS_DIR = Path(os.environ.get("MODELS_DIR", "/models"))
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
+# Contraseña inicial del panel. Si falta, el panel pide crear una la primera vez que se abre.
+PANEL_PASSWORD = os.environ.get("PANEL_PASSWORD", "")
+# Exigir el token de satélite al conectarse (el token se genera y se ve en el panel).
+REQUIRE_TOKEN = _b("REQUIRE_TOKEN", False)
+# Guardar el historial de conversaciones (solo texto y tiempos) en DATA_DIR/activity.jsonl, 7 días.
+KEEP_HISTORY = _b("KEEP_HISTORY", True)
 
 # El micrófono del Echo llega muy bajo (~-65 dBFS en silencio, ~-45 hablando): se sube antes de todo.
 MIC_GAIN_DB = _f("MIC_GAIN_DB", 24)
@@ -21,7 +37,8 @@ WAKE_PHRASE = os.environ.get("WAKE_PHRASE", "Hey Jarvis")
 WAKE_THRESHOLD = _f("WAKE_THRESHOLD", 0.18)
 
 # Diagnóstico: si se define, guarda el audio crudo (sin ganancia) de cada conexión en esa carpeta.
-DEBUG_RAW_DIR = os.environ.get("DEBUG_RAW_DIR")
+DEBUG_RAW_DIR = os.environ.get("DEBUG_RAW_DIR") or ""
+DEBUG_RAW = bool(DEBUG_RAW_DIR)  # el panel lo enciende/apaga; graba en DEBUG_RAW_DIR o DATA_DIR
 
 # Fin de frase.
 VAD_MODE = int(os.environ.get("VAD_MODE", 2))            # 0-3, más alto = más estricto
@@ -30,6 +47,8 @@ NO_SPEECH_TIMEOUT_MS = int(os.environ.get("NO_SPEECH_TIMEOUT_MS", 5000))
 # Tras cada respuesta sigue escuchando sin palabra de activación (modo conversación).
 FOLLOWUP_WINDOW_MS = int(os.environ.get("FOLLOWUP_WINDOW_MS", 7000))
 MAX_UTTERANCE_MS = int(os.environ.get("MAX_UTTERANCE_MS", 12000))
+# Sonido corto ("te escuché") al detectar el fin de frase.
+EARCON = _b("EARCON", True)
 
 # Voz → texto.
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")
@@ -56,15 +75,19 @@ DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
 # gastaba todo max_tokens sin responder). Apagado: 0.5–0.7 s (medido dic 2026).
 DEEPSEEK_THINKING = os.environ.get("DEEPSEEK_THINKING", "disabled")  # "disabled" | "enabled"
 DEEPSEEK_EFFORT = os.environ.get("DEEPSEEK_EFFORT", "low")  # solo aplica con razonamiento encendido
+# Largo de las respuestas: corta | normal | detallada.
+REPLY_LENGTH = os.environ.get("REPLY_LENGTH", "normal")
 HISTORY_TURNS = int(os.environ.get("HISTORY_TURNS", 6))
 HISTORY_TTL_S = int(os.environ.get("HISTORY_TTL_S", 300))
 
 # Búsqueda web (SearXNG en el mismo compose). Vacío = sin búsqueda.
 SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://searxng:8080")
+SEARCH_ENABLED = _b("SEARCH_ENABLED", True)
 SEARCH_LANGUAGE = os.environ.get("SEARCH_LANGUAGE", "es")
 SEARCH_RESULTS = int(os.environ.get("SEARCH_RESULTS", 5))
 SEARCH_TIMEOUT_S = _f("SEARCH_TIMEOUT_S", 5)
 
 # Texto → voz.
-# Voces incluidas en la imagen: ver VOICES en download_models.py.
-PIPER_VOICE = MODELS_DIR / "piper" / os.environ.get("PIPER_VOICE", "es_AR-daniela-high.onnx")
+# Voces incluidas en la imagen: ver VOICES en download_models.py. Nombre sin extensión.
+PIPER_VOICE = os.environ.get("PIPER_VOICE", "es_AR-daniela-high").removesuffix(".onnx")
+VOICE_SPEED = _f("VOICE_SPEED", 1.0)  # 1.0 = normal; 1.1 = 10 % más rápido

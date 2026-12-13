@@ -11,28 +11,26 @@ Protocolo: ver CLAUDE.md (hello / state / config + PCM16 LE 16 kHz en binario).
 """
 
 import asyncio
+import hmac
+import itertools
 import json
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 import websockets
 
-from . import config
+from . import config, panel, runtime, settings
 from .audio import apply_gain, dbfs, earcon
-
-EARCON = earcon()
 from .brain import Brain, describe_error
 from .endpoint import Endpointer
-from .stt import Transcriber
-from .tts import Speaker
+from .runtime import POOL
 from .wake import WakeWord
 
+EARCON = earcon()
 log = logging.getLogger("echo")
-POOL = ThreadPoolExecutor(max_workers=4)
-STT: Transcriber
-TTS: Speaker
+_ids = itertools.count(1)
 
 
 def state_msg(state: str, user: str = "", reply: str = "", hint: str = "") -> str:
@@ -43,6 +41,10 @@ class Session:
     def __init__(self, ws, name: str):
         self.ws = ws
         self.name = name
+        self.id = next(_ids)
+        self.device = "Satélite"
+        self.since = time.time()
+        self.dbfs = None
         self.wake = WakeWord()
         self.endpoint = Endpointer()
         self.brain = Brain()
@@ -56,7 +58,15 @@ class Session:
 
     async def run(self):
         hello = json.loads(await self.ws.recv())
+        token = hello.pop("token", None) or _query_token(self.ws)
         log.info("[%s] conectado: %s", self.name, hello)
+        if config.REQUIRE_TOKEN and not (token and hmac.compare_digest(str(token), settings.satellite_token())):
+            log.warning("[%s] rechazado: token de satélite inválido o ausente", self.name)
+            await self.ws.close(4001, "token inválido")
+            return
+        dev = str(hello.get("device") or "satélite")
+        self.device = {"echo-show-5": "Echo Show 5"}.get(dev, dev)
+        runtime.sessions[self.id] = self
         await self.ws.send(json.dumps({"type": "config", "wake_word": config.WAKE_PHRASE}))
         await self.ws.send(state_msg("idle"))
         raw = self._open_raw()
@@ -73,11 +83,11 @@ class Session:
                 raw.close()
 
     def _open_raw(self):
-        if not config.DEBUG_RAW_DIR:
+        if not config.DEBUG_RAW:
             return None
         import wave
         from pathlib import Path
-        path = Path(config.DEBUG_RAW_DIR) / f"raw_{time.strftime('%Y%m%d_%H%M%S')}.wav"
+        path = Path(config.DEBUG_RAW_DIR or config.DATA_DIR) / f"raw_{time.strftime('%Y%m%d_%H%M%S')}.wav"
         path.parent.mkdir(parents=True, exist_ok=True)
         w = wave.open(str(path), "wb")
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(config.SAMPLE_RATE)
@@ -97,9 +107,11 @@ class Session:
             if time.monotonic() < self.ignore_until:
                 return
             score = self.wake.feed(pcm)
+            runtime.wake_feed(score)
             self._log_wake(score)
             if score >= config.WAKE_THRESHOLD:
                 log.info("[%s] palabra de activación (%.2f)", self.name, score)
+                runtime.detection(score, True)
                 await self.start_listening()
         elif self.state == "listening":
             result = self.endpoint.feed(pcm)
@@ -114,7 +126,11 @@ class Session:
         # thinking / speaking: el audio se descarta
 
     async def start_listening(self, followup: bool = False, reply: str = ""):
+        if followup and config.FOLLOWUP_WINDOW_MS <= 0:  # modo conversación apagado
+            await self.go_idle()
+            return
         self.wake.reset()
+        self.wake_peak, self.wake_peak_t = 0.0, time.monotonic()
         self.endpoint.reset(config.FOLLOWUP_WINDOW_MS if followup else None)
         self.state = "listening"
         await self.ws.send(state_msg("listening", reply=reply))
@@ -128,8 +144,9 @@ class Session:
         loop = asyncio.get_running_loop()
         try:
             await self.ws.send(state_msg("thinking"))
-            await self.ws.send(EARCON)  # "te escuché", mientras whisper trabaja
-            text = await loop.run_in_executor(POOL, STT.transcribe, audio)
+            if config.EARCON:
+                await self.ws.send(EARCON)  # "te escuché", mientras whisper trabaja
+            text = await loop.run_in_executor(POOL, runtime.stt.transcribe, audio)
             t_stt = time.monotonic()
             log.info("[%s] «%s» (%.1fs de audio, stt %.2fs)", self.name, text, audio.size / 16000, t_stt - t_end)
             if t_stt - t_end > 4:
@@ -139,7 +156,7 @@ class Session:
                 return
             await self.ws.send(state_msg("thinking", user=text))
 
-            reply, t_first = "", None
+            reply, t_first, timing = "", None, None
             play_end = 0.0  # estimación de cuándo termina de sonar, por si el Echo no avisa
 
             async def send_audio(pcm: bytes, sentence: str):
@@ -154,11 +171,14 @@ class Session:
                 async for sentence in self.brain.reply(text):
                     reply = f"{reply} {sentence}".strip()
                     t_sentence = time.monotonic()
-                    pcm = await loop.run_in_executor(POOL, TTS.synthesize, sentence)
+                    pcm = await loop.run_in_executor(POOL, runtime.tts.synthesize, sentence)
                     if t_first is None:
                         t_first = time.monotonic()
                         self.state = "speaking"
                         ttft = (self.brain.t_first_token or t_sentence) - t_stt
+                        runtime.last_ttft = ttft
+                        timing = {"sil": config.END_SILENCE_MS / 1000, "stt": round(t_stt - t_end, 2),
+                                  "llm": round(t_sentence - t_stt, 2), "tts": round(t_first - t_sentence, 2)}
                         log.info("[%s] latencia fin de frase → primera voz: %.2fs (silencio %.1f + stt %.2f + "
                                  "1.ª palabra %.2f + 1.ª frase %.2f + tts %.2f) [%d letras]",
                                  self.name, t_first - t_end + config.END_SILENCE_MS / 1000,
@@ -169,7 +189,7 @@ class Session:
             except Exception as e:  # el cerebro falló: lo decimos en voz alta
                 log.warning("[%s] error del cerebro: %r", self.name, e)
                 reply = describe_error(e)
-                pcm = await loop.run_in_executor(POOL, TTS.synthesize, reply)
+                pcm = await loop.run_in_executor(POOL, runtime.tts.synthesize, reply)
                 self.state = "speaking"
                 await self.ws.send(state_msg("speaking", user=text, reply=reply))
                 await send_audio(pcm, reply)
@@ -184,6 +204,8 @@ class Session:
             await asyncio.sleep(0.5)
             self.ignore_until = time.monotonic() + 1.0
             log.info("[%s] respuesta: «%s»", self.name, reply)
+            runtime.record_turn({"t": time.time(), "user": text, "reply": reply, "search": self.brain.used_search,
+                                 "error": timing is None, **(timing or {})})
 
             # Modo conversación: tras cada respuesta, escuchar sin palabra de activación.
             # Si nadie habla en FOLLOWUP_WINDOW_MS, el endpointer da "timeout" y vuelve a idle.
@@ -194,7 +216,8 @@ class Session:
     def _log_level(self, pcm: np.ndarray):
         self.level_acc.append(pcm)
         if sum(p.size for p in self.level_acc) >= 16000 * 60:
-            log.info("[%s] nivel último minuto (con ganancia): %.1f dBFS", self.name, dbfs(np.concatenate(self.level_acc)))
+            self.dbfs = float(dbfs(np.concatenate(self.level_acc)))
+            log.info("[%s] nivel último minuto (con ganancia): %.1f dBFS", self.name, self.dbfs)
             self.level_acc = []
 
     def _log_wake(self, score: float):
@@ -203,11 +226,31 @@ class Session:
         if time.monotonic() - self.wake_peak_t >= 1.0:
             if self.wake_peak >= 0.1:
                 log.info("[%s] puntaje palabra: %.2f", self.name, self.wake_peak)
+                if self.wake_peak < config.WAKE_THRESHOLD:
+                    runtime.detection(self.wake_peak, False)
             self.wake_peak, self.wake_peak_t = 0.0, time.monotonic()
 
+    async def play(self, pcm: bytes, text: str) -> bool:
+        """Reproduce audio suelto (prueba de voz desde el panel), solo si el satélite está en espera."""
+        if self.state != "idle":
+            return False
+        self.ignore_until = time.monotonic() + len(pcm) / 2 / 16000 + 1.5
+        await self.ws.send(json.dumps({"type": "say", "text": text}))
+        for i in range(0, len(pcm), 3200):
+            await self.ws.send(pcm[i:i + 3200])
+        return True
+
     def close(self):
+        runtime.sessions.pop(self.id, None)
         if self.turn:
             self.turn.cancel()
+
+
+def _query_token(ws) -> str | None:
+    try:
+        return parse_qs(urlparse(ws.request.path).query).get("token", [None])[0]
+    except AttributeError:
+        return None
 
 
 async def handler(ws):
@@ -223,13 +266,17 @@ async def handler(ws):
 
 
 async def main():
-    global STT, TTS
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # el chequeo de SearXNG cada 30 s ensuciaba el log
+    settings.load()
+    runtime.load_activity()
     log.info("cargando modelos (whisper %s, voz %s, palabra %s)…",
-             config.WHISPER_MODEL, config.PIPER_VOICE.name, config.WAKE_MODEL)
-    STT = Transcriber()
-    TTS = Speaker()
+             config.WHISPER_MODEL, config.PIPER_VOICE, config.WAKE_MODEL)
+    runtime.use_whisper(config.WHISPER_MODEL)
+    runtime.use_voice(config.PIPER_VOICE)
     WakeWord()  # valida que el modelo de la palabra cargue antes de aceptar conexiones
+    asyncio.create_task(runtime.wake_ticker())
+    await panel.start()
     async with websockets.serve(handler, "0.0.0.0", config.PORT, max_size=None):
         log.info("escuchando en ws://0.0.0.0:%d · palabra «%s» · ganancia %+.0f dB · cerebro %s%s",
                  config.PORT, config.WAKE_PHRASE, config.MIC_GAIN_DB, config.DEEPSEEK_MODEL,

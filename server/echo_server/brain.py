@@ -15,15 +15,30 @@ from openai import AsyncOpenAI
 
 from . import config, search
 
-SYSTEM = config.ASSISTANT_CONTEXT + """ Te puede hablar cualquier persona de la casa y no sabes \
+_LENGTH = {
+    "corta": "una sola frase corta (dos solo si de verdad hace falta)",
+    "normal": "una o dos frases cortas (hasta cuatro solo si te piden detalle o una historia)",
+    "detallada": "hasta cinco frases si el tema lo pide, sin rodeos",
+}
+
+
+def system_prompt() -> str:
+    """Se arma en cada turno con los ajustes vigentes (el panel puede cambiarlos)."""
+    largo = _LENGTH.get(config.REPLY_LENGTH, _LENGTH["normal"])
+    busca = (" Para datos actuales (noticias, resultados, precios, clima, eventos) usa la herramienta "
+             "buscar_web y responde con lo encontrado, sin leer direcciones web ni nombres de páginas; "
+             "si no encuentras el dato, dilo.") if _search_on() else ""
+    return config.ASSISTANT_CONTEXT + f""" Te puede hablar cualquier persona de la casa y no sabes \
 quién es: no la llames por su nombre ni des por hecho quién te habla. Te escuchan por un parlante, \
-así que respondes en español, hablado y natural: una o dos frases cortas (hasta cuatro solo si te \
-piden detalle o una historia), sin listas, sin markdown, \
+así que respondes en español, hablado y natural: {largo}, sin listas, sin markdown, \
 sin emojis y sin símbolos que no se puedan leer en voz alta. Escribe los números y las horas como se \
 dicen. Si no entendiste o falta información, pregunta en una frase. Si te piden algo que todavía no \
-puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez. Para datos actuales (noticias, \
-resultados, precios, clima, eventos) usa la herramienta buscar_web y responde con lo encontrado, sin \
-leer direcciones web ni nombres de páginas; si no encuentras el dato, dilo."""
+puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez.""" + busca
+
+
+def _search_on() -> bool:
+    return bool(config.SEARCH_ENABLED and config.SEARXNG_URL)
+
 
 # Corta el texto en frases para que Piper empiece a hablar con la primera.
 _SENTENCE_END = re.compile(r"(?<=[.!?…:;])\s+")
@@ -31,14 +46,13 @@ _SENTENCE_END = re.compile(r"(?<=[.!?…:;])\s+")
 _FIRST_CLAUSE = re.compile(r"^(.{40,}?,)\s+(.*)$", re.S)
 
 
-_TZ = timezone(timedelta(hours=config.UTC_OFFSET_HOURS))
 _DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 _MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
           "septiembre", "octubre", "noviembre", "diciembre"]
 
 
 def _now() -> str:
-    n = datetime.now(_TZ)
+    n = datetime.now(timezone(timedelta(hours=config.UTC_OFFSET_HOURS)))
     h12 = n.hour % 12 or 12
     franja = "de la mañana" if n.hour < 12 else "de la tarde" if n.hour < 19 else "de la noche"
     lugar = f" en {config.LOCATION_NAME}" if config.LOCATION_NAME else ""
@@ -48,16 +62,26 @@ def _now() -> str:
 
 class Brain:
     def __init__(self):
-        # Timeout corto: en voz, mejor decir que falló que dejar un silencio largo.
-        self.client = AsyncOpenAI(
-            api_key=config.DEEPSEEK_API_KEY or "sin-clave",
-            base_url=config.DEEPSEEK_BASE_URL,
-            timeout=openai.Timeout(20.0, connect=5.0),
-            max_retries=1,
-        )
+        self._client: AsyncOpenAI | None = None
+        self._client_key = None
         self.history: list[dict] = []
         self.last_turn = 0.0
         self.t_first_token: float | None = None
+        self.used_search = False
+
+    @property
+    def client(self) -> AsyncOpenAI:
+        # Se recrea si la clave cambió desde el panel.
+        if self._client is None or self._client_key != config.DEEPSEEK_API_KEY:
+            self._client_key = config.DEEPSEEK_API_KEY
+            # Timeout corto: en voz, mejor decir que falló que dejar un silencio largo.
+            self._client = AsyncOpenAI(
+                api_key=config.DEEPSEEK_API_KEY or "sin-clave",
+                base_url=config.DEEPSEEK_BASE_URL,
+                timeout=openai.Timeout(20.0, connect=5.0),
+                max_retries=1,
+            )
+        return self._client
 
     def _trim(self):
         if time.monotonic() - self.last_turn > config.HISTORY_TTL_S:
@@ -72,12 +96,13 @@ class Brain:
         """
         self._trim()
         self.t_first_token = None
+        self.used_search = False
         self._first = True
         # Fecha y hora van en un system aparte al final: el prefijo (SYSTEM + historial) no cambia.
-        convo = ([{"role": "system", "content": SYSTEM}] + self.history
+        convo = ([{"role": "system", "content": system_prompt()}] + self.history
                  + [{"role": "system", "content": _now()}, {"role": "user", "content": user_text}])
         full = ""
-        tools = [search.TOOL] if config.SEARXNG_URL else None
+        tools = [search.TOOL] if _search_on() else None
 
         for round_ in range(2):
             calls: dict[int, dict] = {}
@@ -88,6 +113,7 @@ class Brain:
             full += said
             if not calls:
                 break
+            self.used_search = True
 
             if not full.strip():
                 filler = "Déjame buscarlo."

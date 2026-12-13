@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>jarvis-echo · panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#12161B;--side:#171C22;--card:#171C22;--in:#1D232B;--line:#232A33;--bd:#2C3540;--tx:#E6EAEE;--tx2:#C3CBD4;--mu:#8D97A3;--mu2:#6E7885;--ac:#3CCBB0;--acd:rgba(60,203,176,.13);--am:#E0A94A;--bl:#6C8CD5;--rd:#E5735F;--rdd:rgba(229,115,95,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px}
+h1,h2,h3{margin:0}
+.app{display:flex;min-height:100vh}
+nav.side{flex:none;width:250px;background:var(--side);padding:28px 18px;display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-family:'Space Grotesk',Inter,sans-serif;font-size:20px;font-weight:600}
+.navlist{display:flex;flex-direction:column;gap:2px}
+.navlist a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;color:var(--tx2);text-decoration:none;font-weight:500}
+.navlist a:hover{background:#1D232B}
+.navlist a.on{background:var(--acd);color:var(--ac)}
+.navlist svg{flex:none;width:18px;height:18px}
+.side-foot{margin-top:auto;padding:0 8px;font-size:13px;color:var(--mu);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ac);flex:none}
+.dot.am{background:var(--am)}.dot.rd{background:var(--rd)}.dot.mu{background:var(--mu2)}
+main{flex:1;min-width:0;padding:40px 48px 120px;max-width:1180px}
+.screen{display:none;flex-direction:column;gap:24px}
+.screen.on{display:flex}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.head h1{font-family:'Space Grotesk',Inter,sans-serif;font-size:32px;font-weight:600}
+.head p{margin:6px 0 0;color:var(--mu);max-width:640px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:16px}
+.card{background:var(--card);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card h2{font-size:16px;font-weight:600}
+.card .sub{font-size:13px;color:var(--mu);line-height:1.45;margin-top:-8px}
+.f1{flex:1 1 320px}.f2{flex:2 1 520px}
+.stat{flex:1 1 190px;background:var(--card);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.stat .l{font-size:13px;color:var(--mu)}
+.stat .v{font-family:'Space Grotesk',Inter,sans-serif;font-size:28px;font-weight:500}
+.stat .n{font-size:13px;color:var(--mu)}.stat .n.ok{color:var(--ac)}
+.item{display:flex;align-items:center;gap:14px;padding:14px;border-radius:10px;background:var(--in)}
+.item .t{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.item .t b{font-weight:500}.item .t span{font-size:13px;color:var(--mu)}
+.pill{padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap;background:var(--acd);color:var(--ac)}
+.pill.mu{background:#232A33;color:var(--mu)}.pill.am{background:rgba(224,169,74,.14);color:var(--am)}.pill.rd{background:var(--rdd);color:var(--rd)}
+.svc{display:flex;align-items:center;gap:12px;min-height:34px}
+.svc span:nth-child(2){flex:1}.svc span:last-child{font-size:13px;color:var(--mu)}
+.btn{height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:var(--tx);font:500 14px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{background:#1D232B}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#0B1F1A;font-weight:600}
+.btn.pri:hover{background:#56D6BE}
+.btn.dng{color:var(--rd);border-color:rgba(229,115,95,.4)}
+.btn.sm{height:34px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+a.lnk{color:var(--ac);text-decoration:none;font-size:14px;font-weight:500}
+a.lnk:hover{text-decoration:underline}
+/* turnos */
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mu)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.turn{display:flex;flex-direction:column;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
+.turn .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.turn .u{color:var(--tx2)}.turn .m{font-size:13px;color:var(--mu)}
+.turn .r{font-size:14px;color:var(--mu);line-height:1.45}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(224,169,74,.14);color:var(--am);margin-left:6px}
+/* gráfica */
+.chart{position:relative;display:flex;align-items:flex-end;gap:4px;height:220px}
+.chart.mini{height:84px;gap:3px}
+.chart span.b{flex:1;border-radius:3px 3px 0 0;background:#3A4552;transition:height .25s ease}
+.chart span.b.hit{background:var(--ac)}
+.thr{position:absolute;left:0;right:0;border-top:2px dashed var(--am);pointer-events:none;transition:bottom .15s}
+.thr em{position:absolute;right:0;top:-26px;font-style:normal;padding:2px 8px;border-radius:6px;background:var(--am);color:#1A1206;font-size:12px;font-weight:600}
+.chart.mini .thr em{display:none}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mu2);margin-top:-8px}
+/* formularios */
+.field{display:flex;flex-direction:column;gap:8px}
+.field .lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.field label,.field .lb{font-size:14px;font-weight:500}
+.field .val{font-size:14px;font-weight:600;color:var(--ac);font-variant-numeric:tabular-nums}
+.field .hint{font-size:13px;color:var(--mu);line-height:1.45}
+input[type=range]{width:100%;accent-color:var(--ac);height:24px;margin:0}
+input[type=text],input[type=password],textarea,select{width:100%;background:var(--in);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font:14px Inter,sans-serif;padding:11px 12px}
+textarea{resize:vertical;min-height:84px;line-height:1.45}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+.seg{display:inline-flex;align-self:flex-start;background:var(--in);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--tx2);font:500 13.5px Inter,sans-serif;padding:8px 14px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--ac);color:#0B1F1A;font-weight:600}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.sw:first-of-type{border-top:0}
+.sw .t{display:flex;flex-direction:column;gap:4px}
+.sw .t b{font-weight:500}.sw .t span{font-size:13px;color:var(--mu);line-height:1.4}
+.tg{position:relative;width:44px;height:26px;flex:none}
+.tg input{opacity:0;width:0;height:0;position:absolute}
+.tg i{position:absolute;inset:0;border-radius:999px;background:#2C3540;cursor:pointer;transition:.2s}
+.tg i::after{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:#E6EAEE;transition:.2s}
+.tg input:checked+i{background:var(--ac)}
+.tg input:checked+i::after{transform:translateX(18px)}
+.tg input:focus-visible+i{outline:2px solid var(--ac);outline-offset:2px}
+/* voces */
+.voices{display:flex;flex-direction:column;gap:8px}
+.voice{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:10px;background:var(--in);border:1px solid transparent;cursor:pointer}
+.voice.on{border-color:var(--ac)}
+.voice input{accent-color:var(--ac);width:18px;height:18px;margin:0}
+.voice .t{flex:1;display:flex;flex-direction:column;gap:3px}
+.voice .t b{font-weight:500}.voice .t span{font-size:13px;color:var(--mu)}
+.feed{display:flex;flex-direction:column}
+.feed div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #1F262E;font-size:14px;line-height:1.4}
+.feed time{flex:none;width:62px;font:12px ui-monospace,monospace;color:var(--mu2);padding-top:2px}
+.feed .dot{margin-top:6px}
+.warn{display:flex;gap:14px;padding:18px;border-radius:12px;background:var(--rdd);border:1px solid rgba(229,115,95,.3)}
+.warn b{color:#F2A797}
+.warn p{margin:4px 0 0;font-size:14px;color:var(--tx2);line-height:1.45}
+.mono{font-family:ui-monospace,monospace;font-size:13.5px;letter-spacing:.02em}
+.kv{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kv code{flex:1;min-width:200px;background:var(--in);border:1px solid var(--bd);border-radius:10px;padding:11px 12px}
+/* barra guardar + toast */
+.savebar{position:fixed;left:50%;bottom:24px;transform:translate(-50%,200%);visibility:hidden;transition:transform .25s ease,visibility .25s;background:#232A33;border:1px solid var(--bd);border-radius:14px;padding:10px 10px 10px 20px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:5}
+.savebar.on{transform:translate(-50%,0);visibility:visible}
+.savebar span{font-size:14px;color:var(--tx2);white-space:nowrap}
+.toast{position:fixed;right:24px;top:24px;background:#232A33;border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:10px;padding:12px 16px;font-size:14px;opacity:0;transform:translateY(-8px);transition:.2s;z-index:6;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.proto{font-size:12px;color:var(--mu2);padding:0 8px;line-height:1.4}
+@media (max-width:860px){
+ .app{flex-direction:column}
+ nav.side{width:auto;height:auto;position:sticky;top:0;z-index:4;padding:14px 16px;gap:12px}
+ .navlist{flex-direction:row;overflow-x:auto;gap:4px}
+ .navlist a{white-space:nowrap;min-height:40px}
+ .side-foot,.proto{display:none}
+ main{padding:24px 16px 120px}
+ .head h1{font-size:26px}
+ .chart{height:170px}
+}
+.login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.login form{width:100%;max-width:380px;background:var(--card);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:16px}
+.login h1{font-family:'Space Grotesk',Inter,sans-serif;font-size:24px;display:flex;align-items:center;gap:10px}
+.login p{margin:0;color:var(--mu);font-size:14px;line-height:1.45}
+.err{color:var(--rd);font-size:13.5px;min-height:18px}
+.empty{color:var(--mu);font-size:14px;padding:12px 0}
+.side-foot button{background:none;border:0;color:var(--mu);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+.side-foot{flex-direction:column;align-items:flex-start;gap:10px}
+.side-foot>span{display:flex;align-items:center;gap:8px}
+.fc{display:flex;flex-direction:column;gap:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <form id="loginForm">
+    <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3CCBB0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>jarvis-echo</h1>
+    <p id="loginMsg">Escribe la contraseña del panel.</p>
+    <div class="field"><label for="lpw">Contraseña</label><input type="password" id="lpw" autocomplete="current-password" required></div>
+    <div class="field" id="lpw2Wrap" hidden><label for="lpw2">Repítela</label><input type="password" id="lpw2" autocomplete="new-password"></div>
+    <span class="err" id="loginErr" role="alert"></span>
+    <button class="btn pri" type="submit" id="loginBtn">Entrar</button>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+<nav class="side" aria-label="Secciones">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3CCBB0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+    jarvis-echo
+  </div>
+  <div class="navlist" id="nav"></div>
+  <div class="side-foot"><span><span class="dot" id="srvDot"></span><span id="uptime">Servidor activo</span></span><button id="logout" type="button">Cerrar sesión</button></div>
+</nav>
+
+<main>
+<!-- ESTADO -->
+<section class="screen" id="estado">
+  <div class="head">
+    <div><h1>Estado</h1><p id="stSub">Cargando…</p></div>
+    <button class="btn" id="restart" type="button">Reiniciar servidor</button>
+  </div>
+  <div class="row">
+    <div class="stat"><span class="l">Satélites</span><span class="v" id="stSat">—</span><span class="n" id="stSatN"></span></div>
+    <div class="stat"><span class="l">Latencia media hoy</span><span class="v" id="stLat">—</span><span class="n" id="stLatN">Meta: 2 s</span></div>
+    <div class="stat"><span class="l">Activaciones hoy</span><span class="v" id="stAct">—</span><span class="n" id="stActN"></span></div>
+    <div class="stat"><span class="l">Servicios</span><span class="v" id="stSvc">—</span><span class="n" id="stSvcN"></span></div>
+  </div>
+  <div class="row">
+    <div class="card f2">
+      <div class="head" style="align-items:center"><h2>Palabra de activación en vivo</h2><a class="lnk" href="#palabra">Ajustar →</a></div>
+      <div class="chart mini" id="chartMini"></div>
+      <span class="sub" style="margin:0">«<span class="wakeName">Hey Jarvis</span>» · umbral <b class="thrv">—</b> · las barras verdes lo superan</span>
+    </div>
+    <div class="card f1">
+      <h2>Servicios</h2>
+      <div id="svcList"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="head" style="align-items:center"><h2>Últimas conversaciones</h2><div class="legend" data-legend></div></div>
+    <div id="recent"></div>
+    <a class="lnk" href="#actividad">Ver toda la actividad →</a>
+  </div>
+</section>
+
+<!-- PALABRA -->
+<section class="screen" id="palabra">
+  <div class="head">
+    <div><h1>Palabra de activación</h1><p>La detecta el servidor, no el Echo. Mira la gráfica mientras dices la palabra: cada barra verde habría despertado al asistente.</p></div>
+  </div>
+  <div class="row">
+    <div class="card f2">
+      <div class="head" style="align-items:baseline"><h2>Puntaje · últimos 30 s</h2><span class="sub" style="margin:0" id="peak">pico —</span></div>
+      <div class="chart" id="chartBig" role="img" aria-label="Puntaje de la palabra de activación en los últimos 30 segundos"></div>
+      <div class="axis"><span>hace 30 s</span><span>ahora</span></div>
+      <div class="field">
+        <div class="lab"><label for="umbral">Umbral</label><span class="val" data-show="wake_threshold"></span></div>
+        <input type="range" id="umbral" data-k="wake_threshold" data-scale="100" min="5" max="60" value="18">
+        <span class="hint">Más bajo: responde aunque hables lejos, pero se despierta solo más a menudo. La línea de la gráfica se mueve con el control para que veas el efecto antes de guardar.</span>
+      </div>
+      <div class="kv">
+        <button class="btn" id="rec" type="button">Grabar 30 s para ajustar</button>
+        <span class="sub" style="margin:0" id="recmsg">Di la palabra 5 veces y te sugiero un umbral.</span>
+      </div>
+    </div>
+    <div class="card f1">
+      <h2>Detecciones</h2>
+      <div class="feed" id="wfeed"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Modelo</h2>
+    <div class="voices">
+      <div class="voice on"><span class="t"><b class="wakeName">Hey Jarvis</b><span>Preentrenado de openWakeWord · inglés · provisional</span></span><span class="pill">Activa</span></div>
+      <div class="voice"><span class="t"><b>Oye Vega</b><span>Modelo propio en español · hay que entrenarlo con openWakeWord</span></span><span class="pill mu">Pendiente</span></div>
+    </div>
+    <span class="sub" style="margin:0">«Alexa» y «Echo» no están permitidas: despertarían a los otros Echo de la casa.</span>
+  </div>
+</section>
+
+<!-- VOZ -->
+<section class="screen" id="voz">
+  <div class="head"><div><h1>Voz</h1><p>Piper genera la voz en el servidor. Elige una y escúchala antes de guardar.</p></div></div>
+  <div class="row">
+    <div class="card f2">
+      <h2>Voces instaladas</h2>
+      <div class="voices" id="voices"></div>
+      <span class="sub" style="margin:0">Para agregar voces: añádelas a <code>VOICES</code> en <code>download_models.py</code> y reconstruye la imagen.</span>
+    </div>
+    <div class="card f1">
+      <h2>Probar</h2>
+      <div class="field"><label for="frase">Frase de prueba</label><textarea id="frase">Hola, son las cinco y diez de la tarde. ¿En qué te ayudo?</textarea></div>
+      <div class="field">
+        <div class="lab"><label for="vel">Velocidad</label><span class="val" data-show="voice_speed"></span></div>
+        <input type="range" id="vel" data-k="voice_speed" data-scale="100" min="80" max="130" value="100">
+      </div>
+      <div class="kv"><button class="btn pri" type="button" id="testEcho">Probar en el Echo</button><button class="btn" type="button" id="testHere">Escuchar aquí</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- INTELIGENCIA -->
+<section class="screen" id="ia">
+  <div class="head"><div><h1>Inteligencia</h1><p>El modelo que responde. Solo el texto sale de casa: el audio nunca.</p></div></div>
+  <div class="row">
+    <div class="card f1">
+      <h2>Proveedor</h2>
+      <div class="field"><label for="prov">Servicio</label>
+        <select id="prov"><option>DeepSeek</option><option disabled>Claude · bloqueado desde el servidor</option></select></div>
+      <div class="field"><label for="model">Modelo</label><input type="text" id="model" data-k="deepseek_model" spellcheck="false"></div>
+      <div class="field"><span class="lb">Clave de API</span>
+        <div class="kv"><code class="mono" id="keyState">—</code><button class="btn sm" type="button" id="keyBtn">Reemplazar</button></div>
+        <div class="kv" id="keyForm" hidden><input type="password" id="keyIn" placeholder="sk-…" autocomplete="off" style="flex:1;min-width:180px"><button class="btn sm pri" type="button" id="keySave">Guardar clave</button></div>
+      </div>
+      <div>
+        <div class="sw"><span class="t"><b>Razonamiento</b><span>Respuestas algo mejores, pero suma 1–3 s y a veces no contesta.</span></span><label class="tg"><input type="checkbox" data-k="thinking" data-on="enabled" data-off="disabled" aria-label="Razonamiento"><i></i></label></div>
+      </div>
+    </div>
+    <div class="card f2">
+      <h2>Personalidad</h2>
+      <div class="field"><label for="ctx">Contexto</label>
+        <textarea id="ctx" data-k="assistant_context" rows="3"></textarea>
+        <span class="hint">Se agrega a las instrucciones fijas. La fecha y la hora se envían solas en cada turno.</span></div>
+      <div class="field"><span class="lb">Largo de las respuestas</span>
+        <div class="seg" data-seg="reply_length"><button type="button" data-v="corta">Corta</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="detallada">Detallada</button></div>
+        <span class="hint">Normal: 1–3 frases. Las respuestas largas tardan más en terminar de sonar.</span></div>
+      <div class="grid2">
+        <div class="field"><label for="loc">Ubicación</label><input type="text" id="loc" data-k="location"></div>
+        <div class="field"><label for="tz">Zona horaria</label><select id="tz" data-k="utc_offset" data-num></select></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Herramientas</h2>
+    <div>
+      <div class="sw"><span class="t"><b>Búsqueda web</b><span>SearXNG propio · dice «Déjame buscarlo» y responde en ~3 s.</span></span><label class="tg"><input type="checkbox" data-k="web_search" aria-label="Búsqueda web"><i></i></label></div>
+      <div class="sw"><span class="t"><b>Abrir la reja</b><span>Pedirá confirmación por voz antes de actuar.</span></span><span class="pill mu">Próximamente</span></div>
+      <div class="sw"><span class="t"><b>Estado de luz e internet</b><span>Desde wan-monitor.</span></span><span class="pill mu">Próximamente</span></div>
+      <div class="sw"><span class="t"><b>Plex y Telegram</b><span>Qué hay nuevo, mandar avisos.</span></span><span class="pill mu">Próximamente</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ESCUCHA -->
+<section class="screen" id="escucha">
+  <div class="head"><div><h1>Escucha</h1><p>Cómo decide el servidor que terminaste de hablar y cómo transcribe. Aquí se gana o se pierde la mayor parte de la latencia.</p></div></div>
+  <div class="card">
+    <h2>Fin de frase y conversación</h2>
+    <div class="grid2">
+      <div class="field"><div class="lab"><label for="sil">Silencio de fin de frase</label><span class="val" data-show="end_silence_ms"></span></div>
+        <input type="range" id="sil" data-k="end_silence_ms" data-scale="1" min="300" max="1200" step="50" value="600">
+        <span class="hint">Menos = responde antes, pero puede cortarte si haces pausas.</span></div>
+      <div class="field"><div class="lab"><label for="fol">Ventana de conversación</label><span class="val" data-show="followup_window_ms"></span></div>
+        <input type="range" id="fol" data-k="followup_window_ms" data-scale="0.001" min="0" max="15" value="7">
+        <span class="hint">Tiempo que sigue escuchando tras responder, sin repetir la palabra.</span></div>
+      <div class="field"><div class="lab"><label for="gain">Ganancia del micrófono</label><span class="val" data-show="mic_gain_db"></span></div>
+        <input type="range" id="gain" data-k="mic_gain_db" data-scale="1" min="0" max="36" value="24">
+        <span class="hint">El Echo entrega ~−45 dBFS hablando. No cambia el puntaje de la palabra.</span></div>
+    </div>
+    <div class="sw" style="border-top:1px solid var(--line)"><span class="t"><b>Sonido al terminar de hablar</b><span>Un «tin» corto para saber que te escuchó.</span></span><label class="tg"><input type="checkbox" data-k="earcon" aria-label="Sonido al terminar de hablar"><i></i></label></div>
+  </div>
+  <div class="card">
+    <h2>Transcripción</h2>
+    <div class="field"><span class="lb">Modelo de Whisper</span>
+      <div class="seg" data-seg="whisper_model"><button type="button" data-v="base">base · ~0.7 s</button><button type="button" data-v="small">small · ~2 s</button></div>
+      <span class="hint">«base» es rápido pero confunde frases; «small» es el equilibrio en este CPU. Cambiarlo tarda unos segundos.</span></div>
+    <div class="field"><label for="vocab">Vocabulario de la casa</label>
+      <textarea id="vocab" data-k="whisper_prompt" rows="2"></textarea>
+      <span class="hint">Nombres y palabras que Whisper debe reconocer bien.</span></div>
+  </div>
+</section>
+
+<!-- ACTIVIDAD -->
+<section class="screen" id="actividad">
+  <div class="head"><div><h1>Actividad</h1><p>Cada turno con su desglose de latencia: así se ve en qué parte se va el tiempo.</p></div>
+    <div class="seg" id="range"><button type="button" data-v="today" class="on">Hoy</button><button type="button" data-v="7d">7 días</button></div></div>
+  <div class="row">
+    <div class="stat"><span class="l">Silencio</span><span class="v" id="avSil">—</span><span class="n">fijo</span></div>
+    <div class="stat"><span class="l">Whisper</span><span class="v" id="avStt">—</span><span class="n" id="avSttN"></span></div>
+    <div class="stat"><span class="l">IA · 1.ª frase</span><span class="v" id="avLlm">—</span><span class="n" id="avLlmN"></span></div>
+    <div class="stat"><span class="l">Voz</span><span class="v" id="avTts">—</span><span class="n">Piper</span></div>
+  </div>
+  <div class="card">
+    <div class="head" style="align-items:center"><h2>Conversaciones</h2><div class="legend" data-legend></div></div>
+    <div id="turns"></div>
+  </div>
+</section>
+
+<!-- SEGURIDAD -->
+<section class="screen" id="seguridad">
+  <div class="head"><div><h1>Seguridad</h1><p>El panel solo responde en la red de casa. Nada de esto se publica en GitHub.</p></div></div>
+  <div class="warn" id="adbWarn" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E5735F" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <div><b>ADB por red está abierto en el Echo</b><p>Cualquiera en tu Wi-Fi puede instalar apps o escuchar el micrófono. Ciérralo cuando no estés desarrollando.</p></div>
+  </div>
+  <div class="row">
+    <div class="card f1">
+      <h2>Satélites</h2>
+      <div class="field"><span class="lb">Token de conexión</span>
+        <div class="kv"><code class="mono" id="tok">—</code><button class="btn sm" type="button" id="tokShow">Mostrar</button><button class="btn sm" type="button" id="tokRegen">Regenerar</button></div>
+        <span class="hint">El satélite lo manda al conectarse (<code>"token"</code> en el hello o <code>?token=</code> en la URL). Si lo regeneras, hay que ponerlo de nuevo en el satélite.</span></div>
+      <div class="sw"><span class="t"><b>Exigir token</b><span>Apagado: el puerto 8765 acepta a cualquiera de la red. Enciéndelo solo cuando el Echo ya mande el token.</span></span><label class="tg"><input type="checkbox" data-k="require_token" aria-label="Exigir token"><i></i></label></div>
+      <div id="satList" class="fc"></div>
+    </div>
+    <div class="card f1">
+      <h2>Panel</h2>
+      <form class="fc" id="pwForm">
+        <div class="field"><label for="pwCur">Contraseña actual</label><input type="password" id="pwCur" autocomplete="current-password" required></div>
+        <div class="field"><label for="pwNew">Nueva contraseña</label><input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></div>
+        <div><button class="btn sm" type="submit">Cambiar contraseña</button></div>
+      </form>
+      <div>
+        <div class="sw"><span class="t"><b>Grabar audio para diagnóstico</b><span>Guarda todo lo que oye en data/ desde la próxima conexión. Úsalo solo para ajustar y bórralo después.</span></span><label class="tg"><input type="checkbox" data-k="debug_raw" aria-label="Grabar audio para diagnóstico"><i></i></label></div>
+        <div class="sw"><span class="t"><b>Guardar historial de conversaciones</b><span>Solo texto y tiempos, en el servidor. Se borra a los 7 días.</span></span><label class="tg"><input type="checkbox" data-k="keep_history" aria-label="Guardar historial"><i></i></label></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+
+<div class="savebar" id="savebar" role="status"><span id="saveMsg">Cambios sin guardar</span><button class="btn sm" type="button" id="discard">Descartar</button><button class="btn sm pri" type="button" id="save">Guardar y aplicar</button></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* --- API --- */
+async function api(path, opts = {}) {
+  const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
+  if (opts.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+  const r = await fetch(path, init);
+  if (r.status === 401) { showLogin(); throw new Error('sin sesión'); }
+  if (opts.raw) { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Error'); return r; }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Error ' + r.status);
+  return data;
+}
+let tt; function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.style.borderLeftColor = bad ? 'var(--rd)' : 'var(--ac)'; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); }
+const fail = e => { if (e.message !== 'sin sesión') toast(e.message, true); };
+
+/* --- login --- */
+let setupMode = false;
+function showLogin(setup) {
+  setupMode = !!setup;
+  $('#app').hidden = true; $('#login').hidden = false;
+  $('#loginMsg').textContent = setup ? 'Primera vez: crea la contraseña del panel (mínimo 8 caracteres).' : 'Escribe la contraseña del panel.';
+  $('#lpw2Wrap').hidden = !setup; $('#lpw2').required = !!setup;
+  $('#loginBtn').textContent = setup ? 'Crear y entrar' : 'Entrar';
+  $('#lpw').autocomplete = setup ? 'new-password' : 'current-password';
+  $('#lpw').focus();
+}
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  const pw = $('#lpw').value;
+  if (setupMode && pw !== $('#lpw2').value) { $('#loginErr').textContent = 'Las contraseñas no coinciden'; return; }
+  try {
+    await api(setupMode ? '/api/setup' : '/api/login', { method: 'POST', body: { password: pw } });
+    $('#lpw').value = $('#lpw2').value = ''; boot();
+  } catch (err) { $('#loginErr').textContent = err.message; }
+});
+$('#logout').onclick = async () => { await api('/api/logout', { method: 'POST', body: {} }).catch(() => {}); showLogin(false); };
+
+/* --- navegación --- */
+const ICON = {
+  estado: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  palabra: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  voz: '<path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  ia: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/>',
+  escucha: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
+  actividad: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  seguridad: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>'
+};
+const NAV = [['estado','Estado'],['palabra','Palabra de activación'],['voz','Voz'],['ia','Inteligencia'],['escucha','Escucha'],['actividad','Actividad'],['seguridad','Seguridad']];
+$('#nav').innerHTML = NAV.map(([id, l]) => `<a href="#${id}" data-id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>${l}</a>`).join('');
+let screen = 'estado';
+function route() {
+  const id = location.hash.slice(1);
+  screen = NAV.some(n => n[0] === id) ? id : 'estado';
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === screen));
+  $$('#nav a').forEach(a => { a.classList.toggle('on', a.dataset.id === screen); a.toggleAttribute('aria-current', a.dataset.id === screen); });
+  window.scrollTo(0, 0);
+  if (screen === 'actividad') loadActivity();
+  if (screen === 'estado' || screen === 'seguridad') loadStatus();
+  requestAnimationFrame(draw);
+}
+addEventListener('hashchange', route);
+
+/* --- formato --- */
+const C = { sil: '#4A5563', stt: '#6C8CD5', llm: '#3CCBB0', tts: '#E0A94A' };
+$$('[data-legend]').forEach(el => el.innerHTML = [['Silencio','sil'],['Whisper','stt'],['IA','llm'],['Voz','tts']].map(([l,k]) => `<span><i style="background:${C[k]}"></i>${l}</span>`).join(''));
+const secs = v => v == null ? '—' : v.toFixed(1) + ' s';
+const clock = t => new Date(t * 1000).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+const clockS = t => new Date(t * 1000).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+function when(t) {
+  const d = new Date(t * 1000), now = new Date();
+  return d.toDateString() === now.toDateString() ? clock(t) : d.toLocaleDateString('es', { day: 'numeric', month: 'short' }) + ', ' + clock(t);
+}
+function ago(s) { s = Math.round(s); if (s < 90) return 'hace ' + s + ' s'; if (s < 5400) return 'hace ' + Math.round(s / 60) + ' min'; if (s < 172800) return 'hace ' + Math.round(s / 3600) + ' h'; return 'hace ' + Math.round(s / 86400) + ' días'; }
+const VOICE_INFO = {
+  'es_AR-daniela-high': ['Daniela', 'Argentina · calidad alta'], 'es_ES-davefx-medium': ['Davefx', 'España · calidad media'],
+  'es_MX-claude-high': ['Claude', 'México · calidad alta'], 'es_MX-ald-medium': ['Ald', 'México · calidad media'],
+  'es_ES-sharvard-medium': ['Sharvard', 'España · calidad media'], 'es_ES-carlfm-x_low': ['Carlfm', 'España · calidad baja'],
+};
+const voiceName = id => (VOICE_INFO[id] || [id])[0];
+const STATE = { idle: 'En espera', listening: 'Escuchando', thinking: 'Pensando', speaking: 'Hablando' };
+function turnHTML(t) {
+  const w = x => (Math.min(x, 5) / 5 * 100) + '%';
+  const tot = t.error ? null : t.sil + t.stt + t.llm + t.tts;
+  const bar = t.error ? '' : `<div class="bar" title="Silencio ${t.sil} s · Whisper ${t.stt} s · IA ${t.llm} s · Voz ${t.tts} s"><span style="width:${w(t.sil)};background:${C.sil}"></span><span style="width:${w(t.stt)};background:${C.stt}"></span><span style="width:${w(t.llm)};background:${C.llm}"></span><span style="width:${w(t.tts)};background:${C.tts}"></span></div>`;
+  return `<div class="turn"><div class="top"><span class="u">«${esc(t.user)}»${t.search ? '<span class="tag">búsqueda</span>' : ''}${t.error ? '<span class="tag" style="color:var(--rd);background:var(--rdd)">error</span>' : ''}</span><span class="m">${when(t.t)}${tot ? ' · ' + tot.toFixed(1) + ' s' : ''}</span></div><span class="r">${esc(t.reply)}</span>${bar}</div>`;
+}
+
+/* --- estado --- */
+let status = null;
+async function loadStatus() {
+  try { status = await api('/api/status'); } catch (e) { return; }
+  const s = status, sv = s.services, sats = s.satellites;
+  $('#uptime').textContent = 'Servidor activo · ' + ago(s.uptime_s).replace('hace ', '');
+  $$('.wakeName').forEach(x => x.textContent = s.wake_phrase);
+  $('#stSat').textContent = sats.length;
+  $('#stSatN').textContent = sats.length ? sats.map(x => x.name + ' · ' + (STATE[x.state] || x.state).toLowerCase()).join(', ') : 'Ninguno conectado';
+  $('#stSatN').className = 'n' + (sats.length ? ' ok' : '');
+  const a = s.avg_today;
+  $('#stLat').textContent = a.total ? secs(a.total) : '—';
+  $('#stLatN').textContent = a.count ? `Meta: 2 s · ${a.count} turno${a.count > 1 ? 's' : ''}` : 'Meta: 2 s · sin turnos hoy';
+  $('#stAct').textContent = s.activations_today;
+  $('#stActN').textContent = s.turns_today + ' con respuesta';
+  const items = [
+    ['DeepSeek · ' + sv.deepseek.model, sv.deepseek.ok, sv.deepseek.ok ? (sv.deepseek.ttft != null ? '1.ª palabra ' + secs(sv.deepseek.ttft) : 'clave configurada') : 'falta la clave'],
+    ['SearXNG (búsqueda web)', sv.searxng.enabled ? sv.searxng.ok : null, !sv.searxng.enabled ? 'apagada' : sv.searxng.ok ? (sv.searxng.ms / 1000).toFixed(1) + ' s' : sv.searxng.ok === false ? 'no responde' : 'comprobando…'],
+    ['Whisper ' + (sv.whisper.model || ''), sv.whisper.ok, sv.whisper.ok ? 'cargado · ' + sv.whisper.threads + ' hilos' : 'cargando…'],
+    ['Piper · ' + voiceName(sv.piper.voice || ''), sv.piper.ok, sv.piper.ok ? 'cargada' : 'cargando…'],
+  ];
+  const active = items.filter(i => i[1] !== null), okN = active.filter(i => i[1]).length;
+  $('#svcList').innerHTML = items.map(([n, ok, d]) => `<div class="svc"><span class="dot ${ok === null ? 'mu' : ok ? '' : 'rd'}"></span><span>${esc(n)}</span><span>${esc(d)}</span></div>`).join('');
+  $('#stSvc').textContent = `${okN} de ${active.length}`;
+  $('#stSvcN').textContent = okN === active.length ? 'Todos responden' : 'Revisa los servicios';
+  $('#stSvcN').className = 'n' + (okN === active.length ? ' ok' : '');
+  const problems = [];
+  if (!sats.length) problems.push('no hay satélites conectados');
+  if (okN < active.length) problems.push('hay servicios con problemas');
+  $('#stSub').textContent = (problems.length ? 'Atención: ' + problems.join(' y ') + '.' : 'Todo funcionando.') +
+    (s.last_change ? ' Último cambio de configuración: ' + when(s.last_change) + '.' : '');
+  $('#srvDot').className = 'dot' + (problems.length ? ' am' : '');
+  $('#recent').innerHTML = s.recent.length ? s.recent.map(turnHTML).join('') : '<div class="empty">Todavía no hay conversaciones.</div>';
+  $('#adbWarn').hidden = !sats.some(x => x.adb_open);
+  $('#satList').innerHTML = sats.length ? sats.map(x => `<div class="item"><span class="t"><b>${esc(x.name)}</b><span>${esc(x.ip)} · conectado desde las ${clock(x.since)}${x.dbfs != null ? ' · mic ' + x.dbfs + ' dBFS' : ''}</span></span><span class="pill${x.state === 'idle' ? '' : ' am'}">${STATE[x.state] || x.state}</span><button class="btn sm dng" type="button" data-disc="${x.id}">Desconectar</button></div>`).join('') : '<div class="empty">Ningún satélite conectado.</div>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-disc]'); if (!b) return;
+  try { await api(`/api/satellites/${b.dataset.disc}/disconnect`, { method: 'POST', body: {} }); toast('Desconectado (se reconectará solo si el token es válido)'); setTimeout(loadStatus, 800); } catch (err) { fail(err); }
+});
+function confirmBtn(btn, label, action) {
+  btn.addEventListener('click', async () => {
+    if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; await action(); return; }
+    btn.dataset.label = btn.textContent; btn.dataset.armed = 1; btn.textContent = label;
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000);
+  });
+}
+confirmBtn($('#restart'), '¿Seguro? Reiniciar', async () => {
+  try { await api('/api/restart', { method: 'POST', body: {} }); } catch (e) { return fail(e); }
+  toast('Reiniciando… vuelve en unos 20 s'); $('#stSub').textContent = 'Reiniciando el servidor…';
+  const t0 = Date.now();
+  const iv = setInterval(async () => {
+    try { const r = await fetch('/api/me'); if (r.ok && Date.now() - t0 > 3000) { clearInterval(iv); toast('Servidor de vuelta'); boot(); } } catch (_) {}
+  }, 2000);
+});
+
+/* --- configuración: valores, cambios sin guardar --- */
+let cfg = null, loaded = {};
+const FMT = {
+  wake_threshold: v => v.toFixed(2), voice_speed: v => v.toFixed(2) + '×', end_silence_ms: v => v + ' ms',
+  followup_window_ms: v => v === 0 ? 'apagada' : (v / 1000) + ' s', mic_gain_db: v => '+' + v + ' dB',
+};
+const keys = () => [...new Set([...$$('[data-k]').map(e => e.dataset.k), ...$$('[data-seg]').map(e => e.dataset.seg)])];
+function getVal(k) {
+  const seg = $(`[data-seg="${k}"]`);
+  if (seg) return $('button.on', seg)?.dataset.v;
+  const els = $$(`[data-k="${k}"]`), el = els[0];
+  if (!el) return undefined;
+  if (el.type === 'radio') return els.find(x => x.checked)?.value;
+  if (el.type === 'checkbox') return el.checked ? (el.dataset.on ?? true) : (el.dataset.off ?? false);
+  if (el.type === 'range') return Math.round(+el.value / +el.dataset.scale * 1000) / 1000;
+  if ('num' in el.dataset) return +el.value;
+  return el.value;
+}
+function setVal(k, v) {
+  const seg = $(`[data-seg="${k}"]`);
+  if (seg) { $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.v === v)); return; }
+  $$(`[data-k="${k}"]`).forEach(el => {
+    if (el.type === 'radio') { el.checked = el.value === v; el.closest('.voice')?.classList.toggle('on', el.checked); }
+    else if (el.type === 'checkbox') el.checked = el.dataset.on ? v === el.dataset.on : !!v;
+    else if (el.type === 'range') el.value = v * +el.dataset.scale;
+    else el.value = v;
+  });
+  show(k);
+}
+function show(k) { const v = getVal(k); $$(`[data-show="${k}"]`).forEach(s => s.textContent = FMT[k] ? FMT[k](v) : v); }
+const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b;
+function changes() { const out = {}; keys().forEach(k => { const v = getVal(k); if (v !== undefined && !same(v, loaded[k])) out[k] = v; }); return out; }
+function dirtyCheck() {
+  const n = Object.keys(changes()).length;
+  $('#saveMsg').textContent = n === 1 ? '1 cambio sin guardar' : n + ' cambios sin guardar';
+  $('#savebar').classList.toggle('on', n > 0);
+}
+function fillConfig(c) {
+  cfg = c; loaded = { ...c.values };
+  $('#voices').innerHTML = c.voices.map(id => { const [n, d] = VOICE_INFO[id] || [id, '']; return `<label class="voice"><input type="radio" name="voice" value="${esc(id)}" data-k="voice"><span class="t"><b>${esc(n)}</b><span>${esc(d || id)}</span></span>${id === loaded.voice ? '<span class="pill">Activa</span>' : ''}<button class="btn sm" type="button" data-hear="${esc(id)}" aria-label="Escuchar ${esc(n)} aquí">▶</button></label>`; }).join('');
+  const tz = $('#tz'); if (!tz.options.length) { for (let h = -12; h <= 14; h++) tz.add(new Option('UTC' + (h < 0 ? '−' + -h : '+' + h), h)); }
+  keys().forEach(k => { if (k in loaded) setVal(k, loaded[k]); });
+  $('#keyState').textContent = c.deepseek_key_set ? 'configurada · no se muestra' : 'falta la clave';
+  $('#tok').textContent = c.token_hint; $('#tokShow').textContent = 'Mostrar';
+  $$('.wakeName').forEach(x => x.textContent = c.wake_phrase);
+  dirtyCheck(); draw();
+}
+document.addEventListener('input', e => { const k = e.target.dataset?.k; if (!k) return; show(k); if (k === 'wake_threshold') draw(); dirtyCheck(); });
+document.addEventListener('change', e => {
+  const r = e.target; if (r.type === 'radio') $$(`input[name="${r.name}"]`).forEach(x => x.closest('.voice')?.classList.toggle('on', x.checked));
+  if (r.dataset?.k) dirtyCheck();
+});
+$$('[data-seg]').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach(x => x.classList.toggle('on', x === b)); dirtyCheck(); }));
+$('#save').onclick = async () => {
+  const ch = changes(); const btn = $('#save'); btn.disabled = true;
+  const slow = 'voice' in ch || 'whisper_model' in ch;
+  if (slow) $('#saveMsg').textContent = 'Cargando el modelo…';
+  try { const r = await api('/api/config', { method: 'PUT', body: ch }); fillConfig(r); toast(r.changed.length ? 'Guardado y aplicado' : 'Sin cambios'); }
+  catch (e) { fail(e); dirtyCheck(); } finally { btn.disabled = false; }
+};
+$('#discard').onclick = () => { keys().forEach(k => { if (k in loaded) setVal(k, loaded[k]); }); dirtyCheck(); draw(); };
+addEventListener('beforeunload', e => { if (Object.keys(changes()).length) e.preventDefault(); });
+
+/* --- voz --- */
+let audio;
+async function hear(voice) {
+  try {
+    const r = await api('/api/voice/test', { method: 'POST', body: { text: $('#frase').value, voice, speed: getVal('voice_speed'), target: 'browser' }, raw: true });
+    if (audio) audio.pause();
+    audio = new Audio(URL.createObjectURL(await r.blob())); audio.play();
+  } catch (e) { fail(e); }
+}
+$('#testHere').onclick = () => hear(getVal('voice'));
+document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (b) { e.preventDefault(); hear(b.dataset.hear); } });
+$('#testEcho').onclick = async () => {
+  try { await api('/api/voice/test', { method: 'POST', body: { text: $('#frase').value, voice: getVal('voice'), speed: getVal('voice_speed'), target: 'echo' } }); toast('Sonando en el Echo'); } catch (e) { fail(e); }
+};
+
+/* --- clave de DeepSeek --- */
+$('#keyBtn').onclick = () => { $('#keyForm').hidden = !$('#keyForm').hidden; if (!$('#keyForm').hidden) $('#keyIn').focus(); };
+$('#keySave').onclick = async () => {
+  try { await api('/api/deepseek-key', { method: 'POST', body: { key: $('#keyIn').value } }); $('#keyIn').value = ''; $('#keyForm').hidden = true; $('#keyState').textContent = 'configurada · no se muestra'; toast('Clave guardada'); } catch (e) { fail(e); }
+};
+
+/* --- token, contraseña --- */
+function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand('copy'); ta.remove(); return ok ? Promise.resolve() : Promise.reject(new Error('No pude copiar'));
+}
+$('#tokShow').onclick = async () => {
+  if ($('#tokShow').textContent === 'Copiar') { try { await copyText($('#tok').textContent); toast('Token copiado'); } catch (e) { fail(e); } return; }
+  try { const r = await api('/api/token'); $('#tok').textContent = r.token; $('#tokShow').textContent = 'Copiar'; } catch (e) { fail(e); }
+};
+confirmBtn($('#tokRegen'), '¿Seguro? Regenerar', async () => {
+  try { const r = await api('/api/token/regenerate', { method: 'POST', body: {} }); $('#tok').textContent = r.token; $('#tokShow').textContent = 'Copiar'; toast('Token nuevo: ponlo en el satélite'); } catch (e) { fail(e); }
+});
+$('#pwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { await api('/api/password', { method: 'POST', body: { current: $('#pwCur').value, new: $('#pwNew').value } }); e.target.reset(); toast('Contraseña cambiada'); } catch (err) { fail(err); }
+});
+
+/* --- actividad --- */
+let range = 'today';
+$('#range').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; range = b.dataset.v; $$('#range button').forEach(x => x.classList.toggle('on', x === b)); loadActivity(); });
+async function loadActivity() {
+  let d; try { d = await api('/api/activity?range=' + range); } catch (e) { return; }
+  const a = d.avg;
+  $('#avSil').textContent = secs(a.sil); $('#avStt').textContent = secs(a.stt); $('#avLlm').textContent = secs(a.llm); $('#avTts').textContent = secs(a.tts);
+  $('#avSttN').textContent = a.count ? 'promedio de ' + a.count + ' turnos' : '';
+  $('#avLlmN').textContent = a.llm_search != null ? secs(a.llm_search) + ' con búsqueda' : '';
+  $('#turns').innerHTML = d.turns.length ? d.turns.map(turnHTML).join('') : '<div class="empty">No hay conversaciones en este rango.</div>';
+}
+
+/* --- palabra en vivo --- */
+const N = 40, MAX = 0.5; let scores = new Array(N).fill(0), lastSeq = null, recBuf = null;
+function mkChart(el) { el.innerHTML = Array.from({ length: N }, () => '<span class="b"></span>').join('') + '<span class="thr"><em></em></span>'; }
+const charts = [$('#chartBig'), $('#chartMini')]; charts.forEach(mkChart);
+const thr = () => getVal('wake_threshold') ?? 0.18;
+function draw() {
+  const th = thr();
+  charts.forEach(el => {
+    const h = el.clientHeight - 8; if (h <= 0) return;
+    $$('.b', el).forEach((b, i) => { b.style.height = Math.max(3, Math.min(scores[i], MAX) / MAX * h) + 'px'; b.classList.toggle('hit', scores[i] >= th); });
+    const line = $('.thr', el); line.style.bottom = (Math.min(th, MAX) / MAX * h) + 'px'; $('em', line).textContent = 'umbral ' + th.toFixed(2);
+  });
+  $$('.thrv').forEach(x => x.textContent = th.toFixed(2));
+  const pk = Math.max(...scores); $('#peak').textContent = pk >= 0.1 ? `pico ${pk.toFixed(2)} en los últimos 30 s` : 'sin picos en los últimos 30 s';
+}
+async function pollLive() {
+  if (document.hidden || $('#app').hidden || !['estado', 'palabra'].includes(screen)) return;
+  let d; try { d = await api('/api/live'); } catch (e) { return; }
+  if (recBuf && lastSeq !== null) { const n = Math.min(d.seq - lastSeq, N); if (n > 0) recBuf.push(...d.scores.slice(-n)); }
+  lastSeq = d.seq; scores = d.scores; draw();
+  $('#wfeed').innerHTML = d.detections.length ? d.detections.map(x => `<div><time>${clockS(x.t)}</time><span class="dot ${x.hit ? '' : 'mu'}"></span><span style="color:${x.hit ? 'var(--tx)' : 'var(--mu)'}">${x.hit ? 'Detectada' : 'Ignorada'} · ${x.score.toFixed(2)}${x.hit ? '' : ' (bajo el umbral)'}</span></div>`).join('') : '<div class="empty" style="border:0">Sin detecciones todavía.</div>';
+}
+setInterval(pollLive, 750);
+addEventListener('resize', draw);
+
+/* --- grabar 30 s para ajustar --- */
+$('#rec').addEventListener('click', () => {
+  if (recBuf) return; recBuf = []; let left = 30; const b = $('#rec'), m = $('#recmsg'); b.disabled = true;
+  m.textContent = 'Di «' + (cfg?.wake_phrase || 'la palabra') + '» varias veces, a distintas distancias.';
+  const iv = setInterval(() => {
+    left--; b.textContent = `Escuchando… ${left} s`;
+    if (left > 0) return;
+    clearInterval(iv); b.disabled = false; b.textContent = 'Grabar 30 s para ajustar';
+    const s = recBuf; recBuf = null; suggest(s);
+  }, 1000);
+});
+function suggest(s) {
+  const m = $('#recmsg');
+  const peaks = s.filter((v, i) => v >= 0.15 && v >= (s[i - 1] ?? 0) && v >= (s[i + 1] ?? 0));
+  if (peaks.length < 2) { m.textContent = 'Casi no te escuché: acércate al Echo o repite más veces.'; return; }
+  const near = new Set(); s.forEach((v, i) => { if (v >= 0.12) for (let j = i - 3; j <= i + 3; j++) near.add(j); });
+  const noise = Math.max(0, ...s.filter((_, i) => !near.has(i)));
+  const voiceMin = Math.min(...peaks), voiceMax = Math.max(...peaks);
+  const sug = Math.min(0.6, Math.max(0.08, Math.round((noise + voiceMin) / 2 * 100) / 100));
+  const close = voiceMin - noise < 0.04;
+  m.innerHTML = `Tu voz: ${voiceMin.toFixed(2)}–${voiceMax.toFixed(2)} · ruido: hasta ${noise.toFixed(2)}. ${close ? 'Tu voz y el ruido se parecen: el umbral sugerido puede despertarse solo. ' : ''}Umbral sugerido <b style="color:var(--ac)">${sug.toFixed(2)}</b>. <a class="lnk" href="#" id="apply">Usarlo</a>`;
+  $('#apply').onclick = e => { e.preventDefault(); setVal('wake_threshold', sug); draw(); dirtyCheck(); };
+}
+
+/* --- arranque --- */
+async function boot() {
+  let me; try { me = await (await fetch('/api/me')).json(); } catch (e) { toast('No hay conexión con el servidor', true); return; }
+  if (!me.auth) { showLogin(me.setup); return; }
+  $('#login').hidden = true; $('#app').hidden = false;
+  try { fillConfig(await api('/api/config')); } catch (e) { fail(e); }
+  route(); pollLive();
+}
+setInterval(() => { if (!document.hidden && !$('#app').hidden && (screen === 'estado' || screen === 'seguridad')) loadStatus(); }, 5000);
+boot();
+</script>
+</body>
+</html>
