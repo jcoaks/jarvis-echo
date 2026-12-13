@@ -23,7 +23,7 @@ import websockets
 
 from . import config, panel, runtime, settings
 from .audio import apply_gain, dbfs, earcon
-from .brain import Brain, describe_error
+from .brain import Brain, describe_error, is_farewell
 from .endpoint import Endpointer
 from .runtime import POOL
 from .wake import WakeWord
@@ -209,7 +209,12 @@ class Session:
 
             # Modo conversación: tras cada respuesta, escuchar sin palabra de activación.
             # Si nadie habla en FOLLOWUP_WINDOW_MS, el endpointer da "timeout" y vuelve a idle.
-            await self.start_listening(followup=True, reply=reply)
+            # Si se despidieron, a espera directo.
+            if is_farewell(text):
+                log.info("[%s] despedida: vuelve a espera", self.name)
+                await self.go_idle()
+            else:
+                await self.start_listening(followup=True, reply=reply)
         except websockets.ConnectionClosed:
             pass
 

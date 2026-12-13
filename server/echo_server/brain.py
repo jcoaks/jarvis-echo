@@ -6,6 +6,7 @@ primera frase, y con el razonamiento apagado para que la primera palabra llegue 
 
 import json
 import re
+import unicodedata
 import time
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
@@ -33,7 +34,31 @@ quién es: no la llames por su nombre ni des por hecho quién te habla. Te escuc
 así que respondes en español, hablado y natural: {largo}, sin listas, sin markdown, \
 sin emojis y sin símbolos que no se puedan leer en voz alta. Escribe los números y las horas como se \
 dicen. Si no entendiste o falta información, pregunta en una frase. Si te piden algo que todavía no \
-puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez.""" + busca
+puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez. Si se despiden o dan las \
+gracias para terminar, despídete en pocas palabras, sin preguntar si necesitan algo más.""" + busca
+
+
+# Despedidas: tras responder, el servidor vuelve a espera en vez de abrir el modo conversación.
+_FAREWELL = re.compile(
+    r"(adios|chao|chau|hasta luego|hasta manana|hasta pronto|hasta la proxima|nos vemos|"
+    r"buenas noches|eso es todo|eso seria todo|es todo|nada mas|ya no necesito|ya termine|"
+    r"puedes descansar|ya puedes parar|deja de escuchar)"
+)
+# Solo cuenta al principio o al final de la frase ("eso es todo, gracias", "bueno, chao"), no en medio.
+_FAREWELL_EDGE = re.compile(rf"^{_FAREWELL.pattern}\b|\b{_FAREWELL.pattern}( (jarvis|vega))?$")
+_THANKS_ONLY = re.compile(r"^((ok|okey|listo|vale|bueno|perfecto|excelente|genial)\s+)*(muchas\s+)?gracias"
+                          r"(\s+(jarvis|vega|amigo|por todo|por la ayuda))*$")
+
+
+def is_farewell(text: str) -> bool:
+    if "?" in text:  # una pregunta pide respuesta y quizá seguir hablando
+        return False
+    t = unicodedata.normalize("NFD", text.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")  # sin tildes
+    t = re.sub(r"[^a-z\s]", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"^(hey|oye|ey) (jarvis|vega) ", "", t)
+    return bool(_FAREWELL_EDGE.search(t) or _THANKS_ONLY.match(t))
 
 
 def _search_on() -> bool:
