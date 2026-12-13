@@ -286,11 +286,10 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
   </div>
   <div class="card">
     <h2>Herramientas</h2>
+    <span class="sub">Habilidades que el asistente puede usar. Apagar una la quita de las instrucciones del modelo.</span>
+    <div id="skillList"></div>
     <div>
-      <div class="sw"><span class="t"><b>Búsqueda web</b><span>SearXNG propio · dice «Déjame buscarlo» y responde en ~3 s.</span></span><label class="tg"><input type="checkbox" data-k="web_search" aria-label="Búsqueda web"><i></i></label></div>
       <div class="sw"><span class="t"><b>Abrir la reja</b><span>Pedirá confirmación por voz antes de actuar.</span></span><span class="pill mu">Próximamente</span></div>
-      <div class="sw"><span class="t"><b>Estado de luz e internet</b><span>Desde wan-monitor.</span></span><span class="pill mu">Próximamente</span></div>
-      <div class="sw"><span class="t"><b>Plex y Telegram</b><span>Qué hay nuevo, mandar avisos.</span></span><span class="pill mu">Próximamente</span></div>
     </div>
   </div>
 </section>
@@ -459,12 +458,13 @@ const VOICE_INFO = {
   'es_ES-sharvard-medium': ['Sharvard', 'España · calidad media'], 'es_ES-carlfm-x_low': ['Carlfm', 'España · calidad baja'],
 };
 const voiceName = id => (VOICE_INFO[id] || [id])[0];
+const TOOL_TAG = { web: 'búsqueda', plex: 'plex', descargas: 'descarga', red: 'luz e internet' };
 const STATE = { idle: 'En espera', listening: 'Escuchando', thinking: 'Pensando', speaking: 'Hablando' };
 function turnHTML(t) {
   const w = x => (Math.min(x, 5) / 5 * 100) + '%';
   const tot = t.error ? null : t.sil + t.stt + t.llm + t.tts;
   const bar = t.error ? '' : `<div class="bar" title="Silencio ${t.sil} s · Whisper ${t.stt} s · IA ${t.llm} s · Voz ${t.tts} s"><span style="width:${w(t.sil)};background:${C.sil}"></span><span style="width:${w(t.stt)};background:${C.stt}"></span><span style="width:${w(t.llm)};background:${C.llm}"></span><span style="width:${w(t.tts)};background:${C.tts}"></span></div>`;
-  return `<div class="turn"><div class="top"><span class="u">«${esc(t.user)}»${t.search ? '<span class="tag">búsqueda</span>' : ''}${t.error ? '<span class="tag" style="color:var(--rd);background:var(--rdd)">error</span>' : ''}</span><span class="m">${when(t.t)}${tot ? ' · ' + tot.toFixed(1) + ' s' : ''}</span></div><span class="r">${esc(t.reply)}</span>${bar}</div>`;
+  return `<div class="turn"><div class="top"><span class="u">«${esc(t.user)}»${(t.tools || (t.search ? ['web'] : [])).map(x => `<span class="tag">${TOOL_TAG[x] || esc(x)}</span>`).join('')}${t.error ? '<span class="tag" style="color:var(--rd);background:var(--rdd)">error</span>' : ''}</span><span class="m">${when(t.t)}${tot ? ' · ' + tot.toFixed(1) + ' s' : ''}</span></div><span class="r">${esc(t.reply)}</span>${bar}</div>`;
 }
 
 /* --- estado --- */
@@ -484,7 +484,7 @@ async function loadStatus() {
   $('#stActN').textContent = s.turns_today + ' con respuesta';
   const items = [
     ['DeepSeek · ' + sv.deepseek.model, sv.deepseek.ok, sv.deepseek.ok ? (sv.deepseek.ttft != null ? '1.ª palabra ' + secs(sv.deepseek.ttft) : 'clave configurada') : 'falta la clave'],
-    ['SearXNG (búsqueda web)', sv.searxng.enabled ? sv.searxng.ok : null, !sv.searxng.enabled ? 'apagada' : sv.searxng.ok ? (sv.searxng.ms / 1000).toFixed(1) + ' s' : sv.searxng.ok === false ? 'no responde' : 'comprobando…'],
+    ...s.skills.map(k => [k.name, k.enabled ? k.ok : null, !k.configured ? 'sin configurar' : !k.enabled ? 'apagado' : k.ok === null ? 'comprobando…' : k.detail]),
     ['Whisper ' + (sv.whisper.model || ''), sv.whisper.ok, sv.whisper.ok ? 'cargado · ' + sv.whisper.threads + ' hilos' : 'cargando…'],
     ['Piper · ' + voiceName(sv.piper.voice || ''), sv.piper.ok, sv.piper.ok ? 'cargada' : 'cargando…'],
   ];
@@ -563,6 +563,7 @@ function dirtyCheck() {
 function fillConfig(c) {
   cfg = c; loaded = { ...c.values };
   $('#voices').innerHTML = c.voices.map(id => { const [n, d] = VOICE_INFO[id] || [id, '']; return `<label class="voice"><input type="radio" name="voice" value="${esc(id)}" data-k="voice"><span class="t"><b>${esc(n)}</b><span>${esc(d || id)}</span></span>${id === loaded.voice ? '<span class="pill">Activa</span>' : ''}<button class="btn sm" type="button" data-hear="${esc(id)}" aria-label="Escuchar ${esc(n)} aquí">▶</button></label>`; }).join('');
+  $('#skillList').innerHTML = c.skills.map(k => `<div class="sw"><span class="t"><b>${esc(k.name)}</b><span>${esc(k.description)}${k.configured ? '' : ' · <b style="color:var(--am)">sin configurar</b>'}</span></span><label class="tg"><input type="checkbox" data-k="${esc(k.key)}" aria-label="${esc(k.name)}"${k.configured ? '' : ' disabled'}><i></i></label></div>`).join('');
   const tz = $('#tz'); if (!tz.options.length) { for (let h = -12; h <= 14; h++) tz.add(new Option('UTC' + (h < 0 ? '−' + -h : '+' + h), h)); }
   keys().forEach(k => { if (k in loaded) setVal(k, loaded[k]); });
   $('#keyState').textContent = c.deepseek_key_set ? 'configurada · no se muestra' : 'falta la clave';

@@ -40,6 +40,8 @@ FIELDS: dict[str, tuple[str, type, object]] = {
     "location": ("LOCATION_NAME", str, 80),
     "utc_offset": ("UTC_OFFSET_HOURS", float, (-12, 14)),
     "web_search": ("SEARCH_ENABLED", bool, None),
+    "skill_plex": ("SKILL_PLEX", bool, None),
+    "skill_descargas": ("SKILL_DESCARGAS", bool, None),
     "require_token": ("REQUIRE_TOKEN", bool, None),
     "debug_raw": ("DEBUG_RAW", bool, None),
     "keep_history": ("KEEP_HISTORY", bool, None),

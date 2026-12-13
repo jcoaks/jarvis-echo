@@ -4,7 +4,7 @@ SDK de OpenAI con base_url de DeepSeek, en streaming para que Piper empiece a ha
 primera frase, y con el razonamiento apagado para que la primera palabra llegue en ~0.6 s.
 """
 
-import json
+import asyncio
 import re
 import unicodedata
 import time
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 import openai
 from openai import AsyncOpenAI
 
-from . import config, search
+from . import config, skills
 
 _LENGTH = {
     "corta": "una sola frase corta (dos solo si de verdad hace falta)",
@@ -26,16 +26,17 @@ _LENGTH = {
 def system_prompt() -> str:
     """Se arma en cada turno con los ajustes vigentes (el panel puede cambiarlos)."""
     largo = _LENGTH.get(config.REPLY_LENGTH, _LENGTH["normal"])
-    busca = (" Para datos actuales (noticias, resultados, precios, clima, eventos) usa la herramienta "
-             "buscar_web y responde con lo encontrado, sin leer direcciones web ni nombres de páginas; "
-             "si no encuentras el dato, dilo.") if _search_on() else ""
     return config.ASSISTANT_CONTEXT + f""" Te puede hablar cualquier persona de la casa y no sabes \
 quién es: no la llames por su nombre ni des por hecho quién te habla. Te escuchan por un parlante, \
 así que respondes en español, hablado y natural: {largo}, sin listas, sin markdown, \
 sin emojis y sin símbolos que no se puedan leer en voz alta. Escribe los números y las horas como se \
 dicen. Si no entendiste o falta información, pregunta en una frase. Si te piden algo que todavía no \
 puedes hacer (abrir la reja, controlar aparatos), dilo con sencillez. Si se despiden o dan las \
-gracias para terminar, despídete en pocas palabras, sin preguntar si necesitan algo más.""" + busca
+gracias para terminar, despídete en pocas palabras, sin preguntar si necesitan algo más. \
+Trata a la gente de tú. Lo que te devuelvan las herramientas cuéntalo hablado y breve, sin leer \
+identificadores ni inventar causas o datos que no estén. Si vas a consultar algo, llama la herramienta: \
+nunca digas que lo revisaste sin hacerlo.""" + \
+        (" " + skills.prompt() if skills.prompt() else "")
 
 
 # Despedidas: tras responder, el servidor vuelve a espera en vez de abrir el modo conversación.
@@ -59,10 +60,6 @@ def is_farewell(text: str) -> bool:
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"^(hey|oye|ey) (jarvis|vega) ", "", t)
     return bool(_FAREWELL_EDGE.search(t) or _THANKS_ONLY.match(t))
-
-
-def _search_on() -> bool:
-    return bool(config.SEARCH_ENABLED and config.SEARXNG_URL)
 
 
 # Corta el texto en frases para que Piper empiece a hablar con la primera.
@@ -92,7 +89,8 @@ class Brain:
         self.history: list[dict] = []
         self.last_turn = 0.0
         self.t_first_token: float | None = None
-        self.used_search = False
+        self.used_tools: list[str] = []
+        self.notes = ""  # resultados de herramientas del último turno
 
     @property
     def client(self) -> AsyncOpenAI:
@@ -111,37 +109,45 @@ class Brain:
     def _trim(self):
         if time.monotonic() - self.last_turn > config.HISTORY_TTL_S:
             self.history = []
+            self.notes = ""
         self.history = self.history[-2 * config.HISTORY_TURNS:]
 
     async def reply(self, user_text: str) -> AsyncIterator[str]:
         """Genera la respuesta frase por frase, en streaming.
 
-        Si el modelo pide `buscar_web`, se dice una frase de espera, se busca y se pide la respuesta
-        con los resultados (una sola ronda de herramientas: simple y con latencia acotada).
+        Si el modelo pide herramientas (skills), se dice la frase de espera del skill si aún no habló,
+        se ejecutan en paralelo y se vuelve a pedir la respuesta, hasta MAX_TOOL_ROUNDS rondas
+        (buscar y luego descargar son dos). La última ronda va sin herramientas para forzar respuesta.
         """
         self._trim()
         self.t_first_token = None
-        self.used_search = False
+        self.used_tools = []
         self._first = True
         # Fecha y hora van en un system aparte al final: el prefijo (SYSTEM + historial) no cambia.
-        convo = ([{"role": "system", "content": system_prompt()}] + self.history
+        # Los resultados de herramientas del turno anterior van como nota para poder seguir el hilo
+        # ("la segunda", "sí, descárgala") sin volver a buscar.
+        notes = [{"role": "system", "content": "Datos que consultaste en el turno anterior (internos; si te dicen «la primera» o «esa», se refiere al orden en que tú lo dijiste en voz alta, no a esta lista): " + self.notes}] if self.notes else []
+        convo = ([{"role": "system", "content": system_prompt()}] + self.history + notes
                  + [{"role": "system", "content": _now()}, {"role": "user", "content": user_text}])
-        full = ""
-        tools = [search.TOOL] if _search_on() else None
+        full, new_notes = "", []
+        tools = skills.tools()
 
-        for round_ in range(2):
+        for round_ in range(config.MAX_TOOL_ROUNDS + 1):
             calls: dict[int, dict] = {}
             said = ""
-            async for kind, value in self._stream(convo, tools if round_ == 0 else None, calls):
+            use = tools if round_ < config.MAX_TOOL_ROUNDS else None
+            async for kind, value in self._stream(convo, use, calls):
                 said += value + " "
                 yield value
             full += said
             if not calls:
                 break
-            self.used_search = True
-
+            owners = [skills.owner(c["name"]) for c in calls.values()]
+            for o in owners:
+                if o and o.id not in self.used_tools:
+                    self.used_tools.append(o.id)
             if not full.strip():
-                filler = "Déjame buscarlo."
+                filler = next((o.filler for o in owners if o), "Déjame ver.")
                 full += filler + " "
                 yield filler
             convo.append({
@@ -152,14 +158,21 @@ class Brain:
                     for c in calls.values()
                 ],
             })
-            for c in calls.values():
-                convo.append({"role": "tool", "tool_call_id": c["id"], "content": await _run_tool(c)})
+            results = await asyncio.gather(*(skills.run(c["name"], c["args"]) for c in calls.values()))
+            for c, res in zip(calls.values(), results):
+                convo.append({"role": "tool", "tool_call_id": c["id"], "content": res})
+                new_notes.append(f"{c['name']}({c['args']}) → {res[:900]}")
 
+        self.notes = " | ".join(new_notes)[:3000]
         self.history = self.history + [
             {"role": "user", "content": user_text},
             {"role": "assistant", "content": full.strip() or "…"},
         ]
         self.last_turn = time.monotonic()
+
+    @property
+    def used_search(self) -> bool:
+        return "web" in self.used_tools
 
     async def _stream(self, convo: list[dict], tools: list | None, calls: dict[int, dict]):
         """Una llamada en streaming: va entregando frases y acumula en `calls` las herramientas pedidas."""
@@ -199,18 +212,6 @@ class Brain:
             pending = parts[-1]
         if pending.strip():
             yield "sentence", pending.strip()
-
-
-async def _run_tool(call: dict) -> str:
-    if call["name"] != "buscar_web":
-        return f"Herramienta desconocida: {call['name']}"
-    try:
-        consulta = json.loads(call["args"] or "{}").get("consulta", "")
-    except ValueError:
-        return "Argumentos inválidos."
-    if not consulta:
-        return "Falta la consulta."
-    return await search.buscar_web(consulta)
 
 
 def describe_error(e: Exception) -> str:

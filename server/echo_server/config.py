@@ -87,6 +87,19 @@ SEARCH_LANGUAGE = os.environ.get("SEARCH_LANGUAGE", "es")
 SEARCH_RESULTS = int(os.environ.get("SEARCH_RESULTS", 5))
 SEARCH_TIMEOUT_S = _f("SEARCH_TIMEOUT_S", 5)
 
+# Skills (habilidades con herramientas). Cada una se enciende/apaga desde el panel.
+# Se llega a los servicios del host por host.docker.internal (extra_hosts en docker-compose.yml).
+MAX_TOOL_ROUNDS = int(os.environ.get("MAX_TOOL_ROUNDS", 3))  # rondas de herramientas por turno
+SKILL_PLEX = _b("SKILL_PLEX", True)
+SKILL_DESCARGAS = _b("SKILL_DESCARGAS", True)
+PLEX_URL = os.environ.get("PLEX_URL", "http://host.docker.internal:32400")
+PLEX_TOKEN = os.environ.get("PLEX_TOKEN", "")
+RADARR_URL = os.environ.get("RADARR_URL", "http://host.docker.internal:7878")
+RADARR_API_KEY = os.environ.get("RADARR_API_KEY", "")
+SONARR_URL = os.environ.get("SONARR_URL", "http://host.docker.internal:8989")
+SONARR_API_KEY = os.environ.get("SONARR_API_KEY", "")
+QUALITY_PROFILE_ID = int(os.environ.get("QUALITY_PROFILE_ID", 1))  # mismo perfil que el bot de Telegram
+
 # Texto → voz.
 # Voces incluidas en la imagen: ver VOICES en download_models.py. Nombre sin extensión.
 PIPER_VOICE = os.environ.get("PIPER_VOICE", "es_AR-daniela-high").removesuffix(".onnx")

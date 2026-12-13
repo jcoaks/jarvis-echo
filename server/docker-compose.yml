@@ -9,6 +9,8 @@ services:
       HF_HUB_OFFLINE: "1"   # los modelos ya vienen en la imagen
       DEBUG_RAW_DIR: ${DEBUG_RAW_DIR:-}   # diagnóstico: DEBUG_RAW_DIR=/data docker compose up -d
     depends_on: [searxng]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Plex, Radarr y Sonarr corren en el host
     ports:
       - "8765:8765"   # satélites (WebSocket)
       - "8770:8770"   # panel web de configuración (solo responde a IPs de la LAN / Tailscale)

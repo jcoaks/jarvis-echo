@@ -209,7 +209,7 @@ class Session:
             await asyncio.sleep(0.5)
             self.ignore_until = time.monotonic() + 1.0
             log.info("[%s] respuesta: «%s»", self.name, reply)
-            runtime.record_turn({"t": time.time(), "user": text, "reply": reply, "search": self.brain.used_search,
+            runtime.record_turn({"t": time.time(), "user": text, "reply": reply, "search": self.brain.used_search, "tools": self.brain.used_tools,
                                  "error": timing is None, **(timing or {})})
 
             # Modo conversación: tras cada respuesta, escuchar sin palabra de activación.

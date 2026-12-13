@@ -14,17 +14,16 @@ import time
 import wave
 from pathlib import Path
 
-import httpx
 from aiohttp import web
 
-from . import config, runtime, settings
+from . import config, runtime, settings, skills
 
 log = logging.getLogger("echo")
 STATIC = Path(__file__).parent / "static"
 COOKIE = "echo_panel"
 SESSION_S = 30 * 86400
 _sessions: dict[str, float] = {}  # token → vence (epoch). En memoria: tras reiniciar, otra vez login.
-_services = {"searxng": {"ok": None, "ms": None}}
+_health: dict[str, dict] = {}  # id de skill → {ok, detail}
 _adb_open: dict[str, bool] = {}
 _TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 PUBLIC = {"/", "/api/me", "/api/login", "/api/setup"}
@@ -168,11 +167,11 @@ async def status(request):
         "services": {
             "deepseek": {"ok": bool(config.DEEPSEEK_API_KEY), "model": config.DEEPSEEK_MODEL,
                          "ttft": None if runtime.last_ttft is None else round(runtime.last_ttft, 2)},
-            "searxng": {**_services["searxng"], "enabled": bool(config.SEARCH_ENABLED and config.SEARXNG_URL)},
             "whisper": {"ok": runtime.stt is not None, "model": getattr(runtime.stt, "name", None),
                         "threads": config.WHISPER_THREADS},
             "piper": {"ok": runtime.tts is not None, "voice": getattr(runtime.tts, "name", None)},
         },
+        "skills": _skills_info(),
         "recent": list(reversed(_turns()))[:3],
     })
 
@@ -196,6 +195,16 @@ async def activity(request):
 
 # --- configuración --------------------------------------------------------------------------------
 
+def _skill_key(s) -> str:
+    return "web_search" if s.id == "web" else f"skill_{s.id}"
+
+
+def _skills_info() -> list[dict]:
+    return [{"id": s.id, "key": _skill_key(s), "name": s.name, "description": s.description,
+             "configured": s.configured(), "enabled": s.enabled(), **_health.get(s.id, {"ok": None, "detail": ""})}
+            for s in skills.ALL]
+
+
 def _config_payload() -> dict:
     tok = settings.satellite_token()
     return {
@@ -206,6 +215,7 @@ def _config_payload() -> dict:
         "deepseek_key_set": bool(config.DEEPSEEK_API_KEY),
         "token_hint": tok[:4] + "…" + tok[-4:],
         "last_change": settings.last_change,
+        "skills": _skills_info(),
     }
 
 
@@ -277,16 +287,17 @@ async def restart(request):
 # --- tareas de fondo ------------------------------------------------------------------------------
 
 async def _watch():
-    """Cada 30 s: salud de SearXNG y si el ADB por red (5555) de cada satélite está abierto."""
+    """Cada 30 s: salud de cada skill configurado y si el ADB por red (5555) de cada satélite está abierto."""
     while True:
-        if config.SEARXNG_URL:
-            t = time.monotonic()
+        for s in skills.ALL:
+            if not s.configured():
+                _health[s.id] = {"ok": None, "detail": "sin configurar"}
+                continue
             try:
-                async with httpx.AsyncClient(timeout=3) as c:
-                    r = await c.get(f"{config.SEARXNG_URL}/healthz")
-                _services["searxng"] = {"ok": r.status_code == 200, "ms": round((time.monotonic() - t) * 1000)}
+                ok, detail = await s.health()
             except Exception:
-                _services["searxng"] = {"ok": False, "ms": None}
+                ok, detail = False, "no responde"
+            _health[s.id] = {"ok": ok, "detail": detail}
         for ip in {s.name for s in runtime.sessions.values()}:
             try:
                 _, w = await asyncio.wait_for(asyncio.open_connection(ip, 5555), 1.5)
