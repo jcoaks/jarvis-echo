@@ -16,6 +16,8 @@ services:
       - "8770:8770"   # panel web de configuración (solo responde a IPs de la LAN / Tailscale)
     volumes:
       - ./data:/data   # ajustes del panel, secretos, historial y grabaciones de diagnóstico
+      # Skill "Luz e internet": historial que escribe wan-monitor (opcional; solo lectura).
+      - ${WAN_MONITOR_DATA:-../wan-monitor/data}:/wan:ro
 
   # Buscador para la herramienta buscar_web: sin claves ni cuotas, solo accesible desde `server`.
   searxng:

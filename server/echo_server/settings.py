@@ -42,6 +42,7 @@ FIELDS: dict[str, tuple[str, type, object]] = {
     "web_search": ("SEARCH_ENABLED", bool, None),
     "skill_plex": ("SKILL_PLEX", bool, None),
     "skill_descargas": ("SKILL_DESCARGAS", bool, None),
+    "skill_red": ("SKILL_RED", bool, None),
     "require_token": ("REQUIRE_TOKEN", bool, None),
     "debug_raw": ("DEBUG_RAW", bool, None),
     "keep_history": ("KEEP_HISTORY", bool, None),

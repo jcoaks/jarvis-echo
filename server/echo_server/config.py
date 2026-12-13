@@ -92,6 +92,9 @@ SEARCH_TIMEOUT_S = _f("SEARCH_TIMEOUT_S", 5)
 MAX_TOOL_ROUNDS = int(os.environ.get("MAX_TOOL_ROUNDS", 3))  # rondas de herramientas por turno
 SKILL_PLEX = _b("SKILL_PLEX", True)
 SKILL_DESCARGAS = _b("SKILL_DESCARGAS", True)
+SKILL_RED = _b("SKILL_RED", True)
+# Historial de wan-monitor (events.jsonl + state.json), montado en solo lectura.
+WAN_DATA_DIR = os.environ.get("WAN_DATA_DIR", "/wan")
 PLEX_URL = os.environ.get("PLEX_URL", "http://host.docker.internal:32400")
 PLEX_TOKEN = os.environ.get("PLEX_TOKEN", "")
 RADARR_URL = os.environ.get("RADARR_URL", "http://host.docker.internal:7878")

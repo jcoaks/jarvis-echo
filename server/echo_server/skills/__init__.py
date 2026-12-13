@@ -6,10 +6,11 @@ import logging
 from .base import Skill
 from .descargas import DescargasSkill
 from .plex import PlexSkill
+from .red import RedSkill
 from .web import WebSkill
 
 log = logging.getLogger("echo")
-ALL: list[Skill] = [WebSkill(), PlexSkill(), DescargasSkill()]
+ALL: list[Skill] = [WebSkill(), PlexSkill(), DescargasSkill(), RedSkill()]
 
 
 def active() -> list[Skill]:

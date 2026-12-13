@@ -65,6 +65,14 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
   y la respuesta. El texto aparece al ritmo de la voz, con scroll automático.
 - **El Echo como dispositivo dedicado:** la app es el *launcher* (rol HOME), arranca sola al encender,
   reconecta sola y mantiene la pantalla encendida.
+- **Skills** (habilidades con herramientas, cada una se enciende desde el panel):
+  - **Búsqueda web** (SearXNG).
+  - **Plex:** si una película o serie está, qué hay nuevo, recomendaciones de lo no visto por género
+    y duración, de qué trata, en qué capítulo vas, qué se está viendo.
+  - **Descargas:** pedir películas, series o episodios (Radarr/Sonarr), cómo van y cuándo sale lo
+    próximo. Pregunta solo si el título es ambiguo.
+  - **Luz e internet:** si hay luz, desde cuándo, cuántos cortes hubo y cuánto duraron, caídas de cada
+    proveedor; a partir del historial de [wan-monitor](#luz-e-internet-wan-monitor).
 - **Panel web de configuración** (puerto `8770`, solo LAN, con contraseña): estado, gráfica en vivo
   del puntaje de la palabra de activación, voz con prueba en el Echo, modelo y personalidad, escucha,
   actividad con desglose de latencia y seguridad. Los cambios se aplican sin reiniciar.
@@ -250,6 +258,7 @@ construir la imagen, así que el contenedor arranca sin depender de la red
 | `brain.py` | DeepSeek por SDK `openai`, streaming, razonamiento apagado, historial corto (6 turnos, 5 min), fecha y hora en un *system* aparte (el prefijo no cambia), corte por frases (la primera también por coma) y bucle de herramientas (una ronda, *tool calls* acumulados del stream). |
 | `search.py` | Herramienta `buscar_web`: consulta SearXNG (`format=json`) y devuelve respuestas directas, infobox y los 5 mejores resultados (≤ 2500 caracteres). Si falla, lo informa al modelo sin romper la respuesta. |
 | `tts.py` | Piper → numpy → remuestreo con `soxr` a 16 kHz. |
+| `skills/` | `base.py` (contrato: prompt, herramientas, salud, frase de espera), `web.py`, `plex.py`, `descargas.py`, `red.py` y el registro en `__init__.py`. El cerebro junta las herramientas de los skills activos y hace hasta 3 rondas por turno. |
 | `settings.py` | Ajustes que cambia el panel (validados, guardados en `data/config.json`, aplicados en caliente) y secretos del panel (`data/secrets.json`, permisos 600). |
 | `runtime.py` | Estado compartido: modelos cargados (cambio de voz y de whisper en caliente), satélites conectados, puntaje de la palabra en vivo y actividad (`data/activity.jsonl`, 7 días). |
 | `panel.py` + `static/panel.html` | Panel web (aiohttp + HTML/JS sin dependencias): API JSON, sesión por cookie, solo IPs privadas o Tailscale. |
@@ -366,6 +375,20 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | `PANEL_PORT` / `PANEL_PASSWORD` | `8770` / vacío | Panel web. Sin contraseña, el panel pide crearla la primera vez. |
 | `REQUIRE_TOKEN` | `false` | Exigir el token de satélite al conectar (el token se ve en el panel). |
 | `KEEP_HISTORY` | `true` | Guardar el historial de conversaciones (texto y tiempos) 7 días. |
+| `SKILL_PLEX` / `PLEX_URL` / `PLEX_TOKEN` | `true` / `http://host.docker.internal:32400` / — | Skill Plex (sin token queda "sin configurar"). |
+| `SKILL_DESCARGAS` / `RADARR_URL` / `RADARR_API_KEY` / `SONARR_URL` / `SONARR_API_KEY` / `QUALITY_PROFILE_ID` | `true` / `…:7878` / — / `…:8989` / — / `1` | Skill Descargas. |
+| `SKILL_RED` / `WAN_MONITOR_DATA` | `true` / `../wan-monitor/data` | Skill Luz e internet: carpeta con `events.jsonl` y `state.json` (se monta en solo lectura). |
+| `MAX_TOOL_ROUNDS` | `3` | Rondas de herramientas por turno (buscar y luego descargar son dos). |
+
+### Luz e internet (wan-monitor)
+
+El skill lee lo que escribe un monitor externo, sin consultar el router (muchos routers, como el
+TP-Link ER605, admiten una sola sesión de administrador). Formato esperado en `WAN_MONITOR_DATA`:
+
+- `events.jsonl`: una línea por cambio, `{"ts": epoch, "tipo": "luz", "con_luz": bool}` o
+  `{"ts", "tipo": "wan", "nombre", "estado": "up"|"down"}`; `"inicio": true` marca el estado visto al
+  arrancar el monitor (no un cambio).
+- `state.json`: último chequeo, `{"ts", "con_luz", "wan": {nombre: "up"|"down"}}`.
 
 ### Panel web
 
