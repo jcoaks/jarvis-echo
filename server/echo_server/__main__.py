@@ -57,7 +57,11 @@ class Session:
         self.wake_peak_t = time.monotonic()
 
     async def run(self):
-        hello = json.loads(await self.ws.recv())
+        # Al reconectar, el Echo a veces manda audio antes del hello: se ignora hasta que llegue.
+        first = await self.ws.recv()
+        while isinstance(first, (bytes, bytearray)):
+            first = await asyncio.wait_for(self.ws.recv(), timeout=5)
+        hello = json.loads(first)
         token = hello.pop("token", None) or _query_token(self.ws)
         log.info("[%s] conectado: %s", self.name, hello)
         if config.REQUIRE_TOKEN and not (token and hmac.compare_digest(str(token), settings.satellite_token())):
