@@ -56,7 +56,7 @@ casa: palabra de activación, reconocimiento de voz, LLM y síntesis de voz.
 - **Búsqueda web** para datos actuales (resultados, precios, noticias): DeepSeek decide cuándo usar la
   herramienta `buscar_web`, que consulta un [SearXNG](https://github.com/searxng/searxng) propio, sin
   claves ni cuotas. Mientras busca, el Echo dice "Déjame buscarlo.".
-- **Texto a voz local** con [Piper](https://github.com/rhasspy/piper), voz `es_AR-daniela-high` (también
+- **Texto a voz local** con [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`), voz `es_AR-daniela-high` (también
   incluida `es_ES-davefx-medium`, más rápida). Habla
   frase a frase mientras el LLM sigue generando.
 - **Modo conversación:** tras cada respuesta sigue escuchando 7 s sin palabra de activación.
@@ -559,7 +559,11 @@ dependencias de terceros mantienen sus propias licencias (abajo).
 - [openWakeWord](https://github.com/dscripka/openWakeWord): código Apache-2.0. Los modelos
   preentrenados tienen su propia licencia (CC BY-NC-SA 4.0 en el caso de los incluidos).
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) y los modelos Whisper de OpenAI (MIT).
-- [Piper](https://github.com/rhasspy/piper): las voces tienen licencias propias; ver la ficha de
+- [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`, **GPL-3.0-or-later**; el repositorio
+  original `rhasspy/piper`, MIT, está archivado). No se incluye en este repositorio: se instala desde
+  PyPI al construir la imagen, así que el código de jarvis-echo sigue siendo MIT, pero una imagen
+  Docker construida que se distribuya a terceros queda sujeta a la GPL. Las voces tienen licencias
+  propias; ver la ficha de
   `es_AR-daniela-high` y `es_ES-davefx-medium` en [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk): SIL Open Font License
   (`android/app/src/main/assets/fonts/SpaceGrotesk-OFL.txt`).
