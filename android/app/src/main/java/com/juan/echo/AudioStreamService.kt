@@ -67,6 +67,10 @@ class AudioStreamService : Service() {
         private const val TAG = "EchoSat"
         const val EXTRA_URL = "url"
         const val EXTRA_SOURCE = "source"
+        /** Token de satélite (panel → Seguridad). Vacío = no se manda. */
+        const val EXTRA_TOKEN = "token"
+        /** Código con que el servidor cierra si el token falta o no coincide. */
+        private const val CLOSE_BAD_TOKEN = 4001
         const val SAMPLE_RATE = 16000
         private const val FRAME_SAMPLES = 320          // 20 ms
         private const val ZERO_FRAMES_ALERT = 50       // 1 s de ceros exactos
@@ -109,6 +113,7 @@ class AudioStreamService : Service() {
     private var reconnectDelayMs = 1000L
     private var url = ""
     private var sourceName = ""
+    private var token = ""
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -116,12 +121,14 @@ class AudioStreamService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val newUrl = intent?.getStringExtra(EXTRA_URL) ?: url
         val newSource = intent?.getStringExtra(EXTRA_SOURCE) ?: sourceName
+        val newToken = intent?.getStringExtra(EXTRA_TOKEN) ?: token
         startForeground(1, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
-        if (running && newUrl == url && newSource == sourceName) return START_STICKY
+        if (running && newUrl == url && newSource == sourceName && newToken == token) return START_STICKY
         stopAll()
         url = newUrl
         sourceName = newSource
+        token = newToken
         update { it.copy(url = url, source = sourceName) }
 
         running = true
@@ -171,6 +178,7 @@ class AudioStreamService : Service() {
                     .put("format", "s16le")
                     .put("frame_ms", 20)
                     .put("source", sourceName)
+                if (token.isNotEmpty()) hello.put("token", token)
                 webSocket.send(hello.toString())
                 update { it.copy(connected = true, connection = "conectado", state = "idle", user = "", reply = "", hint = "") }
                 Log.i(TAG, "conectado a $url")
@@ -199,8 +207,23 @@ class AudioStreamService : Service() {
                 }
             }
 
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                // Responder el cierre del servidor para que llegue onClosed con su código (p. ej. 4001).
+                // OkHttp rechaza códigos reservados (1005, 1006…): responder con 1000 en ese caso.
+                webSocket.close(if (code in 1000..1003 || code in 3000..4999) code else 1000, null)
+            }
+
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (gen == generation) scheduleReconnect(webSocket, "cerrado ($code)")
+                if (gen != generation) return
+                if (code == CLOSE_BAD_TOKEN) {
+                    // Reintentar rápido no sirve: el token no va a cambiar solo. Se reintenta cada 30 s
+                    // por si lo corrigen en el servidor o por adb.
+                    reconnectDelayMs = 30_000L
+                    scheduleReconnect(webSocket, "token rechazado")
+                    reconnectDelayMs = 30_000L
+                } else {
+                    scheduleReconnect(webSocket, "cerrado ($code)")
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {

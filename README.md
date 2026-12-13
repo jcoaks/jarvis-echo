@@ -331,6 +331,15 @@ La URL también se puede cambiar en el equipo; queda guardada en las preferencia
 adb shell am start -n com.juan.echo/.MainActivity -e url ws://IP_DEL_SERVIDOR:8765 -e source VOICE_RECOGNITION
 ```
 
+**Token de satélite** (recomendado): cópialo del panel (Seguridad → Token de conexión), pásalo a la app
+y luego activa «Exigir token» en el panel. Sin él, cualquier equipo de la red puede usar el asistente.
+
+```bash
+adb shell am start -n com.juan.echo/.MainActivity -e token TOKEN_DEL_PANEL
+```
+
+Si el token no coincide, el servidor cierra con el código `4001` y la app reintenta cada 30 s.
+
 ### 3. Dejar el Echo dedicado (la app como launcher)
 
 ```bash
@@ -516,8 +525,8 @@ Datos del hardware de audio (LineageOS en `checkers`):
       voces sintéticas de Piper más grabaciones reales del usuario, y quizá un *verifier model* por
       hablante.
 - [x] **Panel web de configuración** (puerto 8770, solo LAN).
-- [ ] **Token de satélite en la app:** el servidor ya lo soporta (se activa en el panel); falta que la
-      app Android lo mande en el `hello`. Obligatorio antes de conectar acciones físicas.
+- [x] **Token de satélite:** la app lo manda en el `hello` y el servidor lo exige si se activa en el
+      panel.
 - [ ] **Herramientas (tool use):** abrir la reja (con confirmación por voz), estado de la red y de la
       luz, Plex, avisos por Telegram.
 - [ ] **Latencia:** transcripción especulativa durante la pausa, o más CPU.

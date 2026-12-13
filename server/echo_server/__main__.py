@@ -63,11 +63,11 @@ class Session:
             first = await asyncio.wait_for(self.ws.recv(), timeout=5)
         hello = json.loads(first)
         token = hello.pop("token", None) or _query_token(self.ws)
-        log.info("[%s] conectado: %s", self.name, hello)
         if config.REQUIRE_TOKEN and not (token and hmac.compare_digest(str(token), settings.satellite_token())):
-            log.warning("[%s] rechazado: token de satélite inválido o ausente", self.name)
+            log.warning("[%s] rechazado (%s): token de satélite inválido o ausente", self.name, hello.get("device"))
             await self.ws.close(4001, "token inválido")
             return
+        log.info("[%s] conectado: %s", self.name, hello)
         dev = str(hello.get("device") or "satélite")
         self.device = {"echo-show-5": "Echo Show 5"}.get(dev, dev)
         runtime.sessions[self.id] = self

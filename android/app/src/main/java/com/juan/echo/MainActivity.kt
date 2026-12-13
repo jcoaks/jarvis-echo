@@ -31,6 +31,7 @@ import java.util.Locale
  *
  * Configuración por adb:
  *   adb shell am start -n com.juan.echo/.MainActivity -e url ws://IP_DEL_SERVIDOR:8765 -e source MIC
+ *   adb shell am start -n com.juan.echo/.MainActivity -e token TOKEN_DEL_PANEL   (panel → Seguridad)
  */
 class MainActivity : Activity() {
 
@@ -110,6 +111,7 @@ class MainActivity : Activity() {
     private fun applyIntent(i: Intent?) {
         i?.getStringExtra(AudioStreamService.EXTRA_URL)?.let { prefs.edit().putString("url", it).apply() }
         i?.getStringExtra(AudioStreamService.EXTRA_SOURCE)?.let { prefs.edit().putString("source", it).apply() }
+        i?.getStringExtra(AudioStreamService.EXTRA_TOKEN)?.let { prefs.edit().putString("token", it.trim()).apply() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         } else {
@@ -130,6 +132,7 @@ class MainActivity : Activity() {
         val svc = Intent(this, AudioStreamService::class.java)
             .putExtra(AudioStreamService.EXTRA_URL, prefs.getString("url", BuildConfig.SERVER_URL))
             .putExtra(AudioStreamService.EXTRA_SOURCE, prefs.getString("source", "VOICE_RECOGNITION"))
+            .putExtra(AudioStreamService.EXTRA_TOKEN, prefs.getString("token", ""))
         startForegroundService(svc)
     }
 
