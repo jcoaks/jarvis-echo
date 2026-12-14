@@ -66,12 +66,21 @@ a.lnk:hover{text-decoration:underline}
 /* gráfica */
 .chart{position:relative;display:flex;align-items:flex-end;gap:4px;height:220px}
 .chart.mini{height:84px;gap:3px}
-.chart span.b{flex:1;border-radius:3px 3px 0 0;background:#3A4552;transition:height .25s ease}
+.chart span.b{flex:1;border-radius:3px 3px 0 0;background:#3A4552}
 .chart span.b.hit{background:var(--ac)}
 .thr{position:absolute;left:0;right:0;border-top:2px dashed var(--am);pointer-events:none;transition:bottom .15s}
 .thr em{position:absolute;right:0;top:-26px;font-style:normal;padding:2px 8px;border-radius:6px;background:var(--am);color:#1A1206;font-size:12px;font-weight:600}
 .chart.mini .thr em{display:none}
 .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mu2);margin-top:-8px}
+.chart.big{padding-left:44px}
+.chart.big + .axis{padding-left:44px}
+.chart .gl{position:absolute;left:44px;right:0;border-top:1px solid var(--line);pointer-events:none}
+.chart .yl{position:absolute;left:0;width:38px;text-align:right;font-size:11px;line-height:1;color:var(--mu2);transform:translateY(50%);pointer-events:none}
+.chart .paused{position:absolute;inset:0 0 0 44px;display:none;align-items:center;justify-content:center;text-align:center;padding:0 24px;font-size:13px;color:var(--tx2);background:rgba(18,22,27,.72);border-radius:8px}
+.chart.mini .paused{inset:0;font-size:12px}
+.chart.is-paused .paused{display:flex}
+.chart span.b.hit{background:var(--ac)}
+.peak{font-size:13px;color:var(--mu)}.peak b{color:var(--tx);font-weight:600}
 /* formularios */
 .field{display:flex;flex-direction:column;gap:8px}
 .field .lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -204,14 +213,16 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
   </div>
   <div class="row">
     <div class="card f2">
-      <div class="head" style="align-items:baseline"><h2>Puntaje · últimos 30 s</h2><span class="sub" style="margin:0" id="peak">pico —</span></div>
-      <div class="chart" id="chartBig" role="img" aria-label="Puntaje de la palabra de activación en los últimos 30 segundos"></div>
+      <div class="head" style="align-items:baseline"><h2>¿Cuánto se parece a «<span class="wakeName">Hey Jarvis</span>»?</h2><div class="legend"><span><i style="background:#3A4552"></i>no alcanza</span><span><i style="background:var(--ac)"></i>despierta</span><span><i style="background:none;border-top:2px dashed var(--am);border-radius:0;height:0"></i>umbral</span></div></div>
+      <p class="sub" style="margin:-4px 0 14px">Lo que oye el Echo en los últimos 30 s, una barra cada ¾ de segundo. 0 = nada parecido; tu voz diciendo la palabra suele dar entre 0.2 y 0.5.</p>
+      <div class="chart big" id="chartBig" role="img" aria-label="Parecido con la palabra de activación en los últimos 30 segundos"></div>
       <div class="axis"><span>hace 30 s</span><span>ahora</span></div>
       <div class="field">
         <div class="lab"><label for="umbral">Umbral</label><span class="val" data-show="wake_threshold"></span></div>
         <input type="range" id="umbral" data-k="wake_threshold" data-scale="100" min="5" max="60" value="18">
         <span class="hint">Más bajo: responde aunque hables lejos, pero se despierta solo más a menudo. La línea de la gráfica se mueve con el control para que veas el efecto antes de guardar.</span>
       </div>
+      <p class="peak" id="peak" aria-live="polite">—</p>
       <div class="sw" style="border-top:1px solid var(--line);padding-left:0;padding-right:0"><span class="t"><b>Confirmar la palabra con Whisper</b><span>Descarta en silencio las activaciones en las que no se oye «Hey Jarvis» (conversación, tele).</span></span><label class="tg"><input type="checkbox" data-k="wake_verify" aria-label="Confirmar la palabra con Whisper"><i></i></label></div>
       <div class="kv">
         <button class="btn" id="rec" type="button">Grabar 30 s para ajustar</button>
@@ -642,7 +653,18 @@ async function loadActivity() {
 
 /* --- palabra en vivo --- */
 const N = 40, MAX = 0.5; let scores = new Array(N).fill(0), lastSeq = null, recBuf = null;
-function mkChart(el) { el.innerHTML = Array.from({ length: N }, () => '<span class="b"></span>').join('') + '<span class="thr"><em></em></span>'; }
+const GRID = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+function mkChart(el) {
+  const big = el.classList.contains('big');
+  el.innerHTML = (big ? GRID.map(v => `<span class="gl" data-v="${v}"></span><span class="yl" data-v="${v}">${v ? v.toFixed(1) : '0'}</span>`).join('') : '')
+    + Array.from({ length: N }, () => '<span class="b"></span>').join('')
+    + '<span class="thr"><em></em></span><span class="paused"></span>';
+}
+let liveState = 'idle';  // estado del Echo: la gráfica solo mide en espera
+const PAUSED = { listening: 'El Echo está escuchando: la gráfica se pausa hasta que vuelva a espera.',
+  thinking: 'El Echo está pensando: la gráfica se pausa hasta que vuelva a espera.',
+  speaking: 'El Echo está respondiendo: la gráfica se pausa hasta que vuelva a espera.',
+  none: 'No hay ningún Echo conectado.' };
 const charts = [$('#chartBig'), $('#chartMini')]; charts.forEach(mkChart);
 const thr = () => getVal('wake_threshold') ?? 0.18;
 function draw() {
@@ -651,14 +673,20 @@ function draw() {
     const h = el.clientHeight - 8; if (h <= 0) return;
     $$('.b', el).forEach((b, i) => { b.style.height = Math.max(3, Math.min(scores[i], MAX) / MAX * h) + 'px'; b.classList.toggle('hit', scores[i] >= th); });
     const line = $('.thr', el); line.style.bottom = (Math.min(th, MAX) / MAX * h) + 'px'; $('em', line).textContent = 'umbral ' + th.toFixed(2);
+    $$('.gl, .yl', el).forEach(g => g.style.bottom = (+g.dataset.v / MAX * h) + 'px');
+    const msg = PAUSED[liveState]; el.classList.toggle('is-paused', !!msg); $('.paused', el).textContent = msg || '';
   });
   $$('.thrv').forEach(x => x.textContent = th.toFixed(2));
-  const pk = Math.max(...scores); $('#peak').textContent = pk >= 0.1 ? `pico ${pk.toFixed(2)} en los últimos 30 s` : 'sin picos en los últimos 30 s';
+  const pk = Math.max(...scores), ago = Math.round((N - 1 - scores.lastIndexOf(pk)) * 0.75);
+  $('#peak').innerHTML = pk < 0.1 ? 'Nada parecido a la palabra en los últimos 30 s.'
+    : `Lo más alto: <b>${pk.toFixed(2)}</b> hace ${ago} s — ${pk >= th ? 'habría despertado al asistente.' : `no alcanza el umbral (faltó ${(th - pk).toFixed(2)}).`}`;
 }
 async function pollLive() {
   if (document.hidden || $('#app').hidden || !['estado', 'palabra'].includes(screen)) return;
   let d; try { d = await api('/api/live'); } catch (e) { return; }
   if (recBuf && lastSeq !== null) { const n = Math.min(d.seq - lastSeq, N); if (n > 0) recBuf.push(...d.scores.slice(-n)); }
+  const sat = d.satellites || [];
+  liveState = !sat.length ? 'none' : sat.some(x => x.state === 'idle') ? 'idle' : sat[0].state;
   lastSeq = d.seq; scores = d.scores; draw();
   $('#wfeed').innerHTML = d.detections.length ? d.detections.map(x => `<div><time>${clockS(x.t)}</time><span class="dot ${x.hit ? '' : 'mu'}"></span><span style="color:${x.hit ? 'var(--tx)' : 'var(--mu)'}">${x.hit ? 'Detectada' : 'Ignorada'} · ${x.score.toFixed(2)}${x.hit ? '' : ' (bajo el umbral)'}</span></div>`).join('') : '<div class="empty" style="border:0">Sin detecciones todavía.</div>';
 }
