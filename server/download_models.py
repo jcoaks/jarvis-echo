@@ -22,6 +22,10 @@ for size in ("small", "base"):
 VOICES = {
     "es_AR-daniela-high": "es/es_AR/daniela/high/",   # por defecto: Argentina, alta calidad
     "es_ES-davefx-medium": "es/es_ES/davefx/medium/",  # España, calidad media
+    "es_MX-claude-high": "es/es_MX/claude/high/",      # México, alta calidad
+    "es_MX-ald-medium": "es/es_MX/ald/medium/",        # México, calidad media
+    "es_ES-sharvard-medium": "es/es_ES/sharvard/medium/",  # España, calidad media
+    "es_ES-carlfm-x_low": "es/es_ES/carlfm/x_low/",    # España, calidad baja (la más liviana)
 }
 voice_dir = MODELS / "piper"
 voice_dir.mkdir(parents=True, exist_ok=True)

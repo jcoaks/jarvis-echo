@@ -381,7 +381,7 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | `FOLLOWUP_WINDOW_MS` | `7000` | Ventana del modo conversación. |
 | `MAX_UTTERANCE_MS` | `12000` | Duración máxima de una frase. |
 | `HISTORY_TURNS` / `HISTORY_TTL_S` | `6` / `300` | Memoria de la conversación. |
-| `PIPER_VOICE` / `VOICE_SPEED` | `es_AR-daniela-high` / `1.0` | Voz de Piper. Incluidas en la imagen: `es_AR-daniela-high` y `es_ES-davefx-medium`; para otra, agregarla a `VOICES` en `download_models.py` y reconstruir. |
+| `PIPER_VOICE` / `VOICE_SPEED` | `es_AR-daniela-high` / `1.0` | Voz de Piper. Incluidas en la imagen: `es_AR-daniela-high`, `es_ES-davefx-medium`, `es_MX-claude-high`, `es_MX-ald-medium`, `es_ES-sharvard-medium` y `es_ES-carlfm-x_low`; para otra, agregarla a `VOICES` en `download_models.py` y reconstruir. |
 | `DEBUG_RAW_DIR` | vacío | Diagnóstico: guarda el audio crudo de cada conexión. **Graba todo; borrar después.** |
 | `REPLY_LENGTH` | `normal` | Largo de las respuestas: `corta`, `normal` o `detallada`. |
 | `EARCON` | `true` | Sonido corto al terminar de hablar. |
@@ -573,7 +573,8 @@ dependencias de terceros mantienen sus propias licencias (abajo).
   PyPI al construir la imagen, así que el código de jarvis-echo sigue siendo MIT, pero una imagen
   Docker construida que se distribuya a terceros queda sujeta a la GPL. Las voces tienen licencias
   propias; ver la ficha de
-  `es_AR-daniela-high` y `es_ES-davefx-medium` en [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
+  `es_AR-daniela-high`, `es_ES-davefx-medium`, `es_MX-claude-high`, `es_MX-ald-medium`,
+  `es_ES-sharvard-medium` y `es_ES-carlfm-x_low` en [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
 - [Space Grotesk](https://github.com/floriankarsten/space-grotesk): SIL Open Font License
   (`android/app/src/main/assets/fonts/SpaceGrotesk-OFL.txt`).
 - [webrtcvad](https://github.com/wiseman/py-webrtcvad) (MIT), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0).
