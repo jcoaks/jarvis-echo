@@ -375,6 +375,7 @@ Todas las variables van en `server/.env` (ver `server/.env.example`).
 | `MIC_GAIN_DB` | `24` | Ganancia del micrófono, que llega a ~-55 dBFS. |
 | `WAKE_MODEL` / `WAKE_PHRASE` | `hey_jarvis` / `Hey Jarvis` | Modelo de openWakeWord (nombre preentrenado o ruta a `.onnx`) y texto que muestra la pantalla. |
 | `WAKE_THRESHOLD` | `0.18` | Umbral de activación (ver [rendimiento](#rendimiento-medido)). |
+| `WAKE_VERIFY` / `WAKE_PREROLL_MS` | `true` / `2000` | Confirma cada activación con whisper: transcribe también los 2 s previos y, si no aparece la palabra, la descarta en silencio. |
 | `VAD_MODE` | `2` | Agresividad de webrtcvad, de 0 a 3. |
 | `END_SILENCE_MS` | `600` | Silencio que cierra la frase. |
 | `NO_SPEECH_TIMEOUT_MS` | `5000` | Tiempo máximo sin hablar tras la palabra. |
@@ -493,6 +494,7 @@ ahí los +24 dB de ganancia, que mejoran VAD y whisper.
 | `ws://` no conecta desde la app | Android bloquea el tráfico sin cifrar | La app declara `usesCleartextTraffic` y `network_security_config` |
 | Whisper escribe "Subtítulos realizados por la comunidad de Amara.org" | Alucinación sobre ruido o silencio | Filtro en `stt.py` |
 | La palabra de activación no se dispara | Puntaje bajo con el modelo en inglés | Ver el log `puntaje palabra`; bajar `WAKE_THRESHOLD` o entrenar un modelo propio |
+| Se activa solo con conversación o la tele | El modelo en inglés puntúa parecido cualquier voz | Dejar `WAKE_VERIFY` encendido (log `activación descartada`). En modo conversación, lo que no va dirigido al asistente se ignora sin hablar (`no era para mí`). |
 
 Datos del hardware de audio (LineageOS en `checkers`):
 - Salida: codec RT5616, pcm 23.

@@ -39,6 +39,15 @@ nunca digas que lo revisaste sin hacerlo.""" + \
         (" " + skills.prompt() if skills.prompt() else "")
 
 
+# Modo conversación: tras responder se escucha unos segundos sin palabra de activación, y ahí entra
+# cualquier cosa (gente hablando entre sí, la tele). El modelo decide si era para él; si no, el
+# servidor calla y vuelve a espera. Va en el system del final para no romper la caché del prefijo.
+_FOLLOWUP = (" Esta frase llegó sin la palabra de activación, justo después de tu respuesta: puede ser "
+             "la continuación de la charla contigo o gente hablando entre sí, la tele o ruido mal "
+             "transcrito. Si no parece dirigida a ti o no tiene sentido como continuación, responde "
+             "exactamente [ignorar] y nada más. Si es una respuesta o pregunta para ti, contesta normal.")
+
+
 # Despedidas: tras responder, el servidor vuelve a espera en vez de abrir el modo conversación.
 _FAREWELL = re.compile(
     r"(adios|chao|chau|hasta luego|hasta manana|hasta pronto|hasta la proxima|nos vemos|"
@@ -112,7 +121,7 @@ class Brain:
             self.notes = ""
         self.history = self.history[-2 * config.HISTORY_TURNS:]
 
-    async def reply(self, user_text: str) -> AsyncIterator[str]:
+    async def reply(self, user_text: str, followup: bool = False) -> AsyncIterator[str]:
         """Genera la respuesta frase por frase, en streaming.
 
         Si el modelo pide herramientas (skills), se dice la frase de espera del skill si aún no habló,
@@ -128,7 +137,8 @@ class Brain:
         # ("la segunda", "sí, descárgala") sin volver a buscar.
         notes = [{"role": "system", "content": "Datos que consultaste en el turno anterior (internos; si te dicen «la primera» o «esa», se refiere al orden en que tú lo dijiste en voz alta, no a esta lista): " + self.notes}] if self.notes else []
         convo = ([{"role": "system", "content": system_prompt()}] + self.history + notes
-                 + [{"role": "system", "content": _now()}, {"role": "user", "content": user_text}])
+                 + [{"role": "system", "content": _now() + (_FOLLOWUP if followup else "")},
+                    {"role": "user", "content": user_text}])
         full, new_notes = "", []
         tools = skills.tools()
 

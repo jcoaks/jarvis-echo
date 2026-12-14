@@ -154,7 +154,7 @@ def _averages(turns: list[dict]) -> dict:
 async def status(request):
     today = _today_start()
     hits = [d for d in runtime.detections if d["hit"] and d["t"] >= today]
-    turns_today = _turns(today)
+    turns_today = [t for t in _turns(today) if not t.get("discarded")]
     return web.json_response({
         "uptime_s": round(time.time() - runtime.started),
         "last_change": settings.last_change,

@@ -32,6 +32,10 @@ MIC_GAIN_DB = _f("MIC_GAIN_DB", 24)
 # Palabra de activación. WAKE_MODEL es un modelo preentrenado de openWakeWord o la ruta a un .onnx propio.
 WAKE_MODEL = os.environ.get("WAKE_MODEL", "hey_jarvis")
 WAKE_PHRASE = os.environ.get("WAKE_PHRASE", "Hey Jarvis")
+# Confirmar cada activación con whisper: se transcribe también lo dicho justo antes (WAKE_PREROLL_MS) y,
+# si ahí no aparece la palabra, se descarta en silencio. Frena las activaciones por conversación o tele.
+WAKE_VERIFY = _b("WAKE_VERIFY", True)
+WAKE_PREROLL_MS = int(os.environ.get("WAKE_PREROLL_MS", 2000))
 # Valor bajo a propósito: con hablantes de español "Hey Jarvis" (modelo entrenado en inglés) puntúa
 # entre 0.2 y 0.5 según el intento, y el ruido doméstico medido quedó en ≤0.14.
 WAKE_THRESHOLD = _f("WAKE_THRESHOLD", 0.18)

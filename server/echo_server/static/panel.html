@@ -212,6 +212,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
         <input type="range" id="umbral" data-k="wake_threshold" data-scale="100" min="5" max="60" value="18">
         <span class="hint">Más bajo: responde aunque hables lejos, pero se despierta solo más a menudo. La línea de la gráfica se mueve con el control para que veas el efecto antes de guardar.</span>
       </div>
+      <div class="sw" style="border-top:1px solid var(--line);padding-left:0;padding-right:0"><span class="t"><b>Confirmar la palabra con Whisper</b><span>Descarta en silencio las activaciones en las que no se oye «Hey Jarvis» (conversación, tele).</span></span><label class="tg"><input type="checkbox" data-k="wake_verify" aria-label="Confirmar la palabra con Whisper"><i></i></label></div>
       <div class="kv">
         <button class="btn" id="rec" type="button">Grabar 30 s para ajustar</button>
         <span class="sub" style="margin:0" id="recmsg">Di la palabra 5 veces y te sugiero un umbral.</span>
@@ -462,6 +463,7 @@ const TOOL_TAG = { web: 'búsqueda', plex: 'plex', descargas: 'descarga', red: '
 const STATE = { idle: 'En espera', listening: 'Escuchando', thinking: 'Pensando', speaking: 'Hablando' };
 function turnHTML(t) {
   const w = x => (Math.min(x, 5) / 5 * 100) + '%';
+  if (t.discarded) return `<div class="turn" style="opacity:.6"><div class="top"><span class="u">«${esc(t.user || '…')}»<span class="tag">${t.discarded === 'wake' ? 'activación falsa' : 'no era para mí'}</span></span><span class="m">${when(t.t)}</span></div><span class="r">${t.discarded === 'wake' ? 'No se oyó la palabra: descartada en silencio.' : 'Conversación de fondo: volvió a espera sin hablar.'}</span></div>`;
   const tot = t.error ? null : t.sil + t.stt + t.llm + t.tts;
   const bar = t.error ? '' : `<div class="bar" title="Silencio ${t.sil} s · Whisper ${t.stt} s · IA ${t.llm} s · Voz ${t.tts} s"><span style="width:${w(t.sil)};background:${C.sil}"></span><span style="width:${w(t.stt)};background:${C.stt}"></span><span style="width:${w(t.llm)};background:${C.llm}"></span><span style="width:${w(t.tts)};background:${C.tts}"></span></div>`;
   return `<div class="turn"><div class="top"><span class="u">«${esc(t.user)}»${(t.tools || (t.search ? ['web'] : [])).map(x => `<span class="tag">${TOOL_TAG[x] || esc(x)}</span>`).join('')}${t.error ? '<span class="tag" style="color:var(--rd);background:var(--rdd)">error</span>' : ''}</span><span class="m">${when(t.t)}${tot ? ' · ' + tot.toFixed(1) + ' s' : ''}</span></div><span class="r">${esc(t.reply)}</span>${bar}</div>`;

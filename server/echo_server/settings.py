@@ -25,6 +25,7 @@ SECRETS_FILE = config.DATA_DIR / "secrets.json"
 # clave del panel → (atributo de config, tipo, rango | opciones | largo máximo)
 FIELDS: dict[str, tuple[str, type, object]] = {
     "wake_threshold": ("WAKE_THRESHOLD", float, (0.05, 0.9)),
+    "wake_verify": ("WAKE_VERIFY", bool, None),
     "mic_gain_db": ("MIC_GAIN_DB", float, (0, 36)),
     "end_silence_ms": ("END_SILENCE_MS", int, (300, 1500)),
     "followup_window_ms": ("FOLLOWUP_WINDOW_MS", int, (0, 20000)),

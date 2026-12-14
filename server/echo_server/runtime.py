@@ -111,6 +111,6 @@ def record_turn(turn: dict):
         try:
             ACTIVITY_FILE.parent.mkdir(parents=True, exist_ok=True)
             with ACTIVITY_FILE.open("a") as f:
-                f.write(json.dumps(turn, ensure_ascii=False) + "\n")
-        except OSError as e:
+                f.write(json.dumps(turn, ensure_ascii=False, default=float) + "\n")
+        except (OSError, TypeError, ValueError) as e:
             log.warning("no pude guardar la actividad: %r", e)
